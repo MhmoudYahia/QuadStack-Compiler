@@ -23,18 +23,21 @@ typedef enum {
     TYPE_INT,
     TYPE_FLOAT,
     TYPE_CHAR,
-    TYPE_VOID
+    TYPE_VOID,
+    TYPE_BOOL,   
+    TYPE_STRING  
 } DataType;
 
 // Symbol table entry
 typedef struct symbol_table_entry {
     char *name;
-    int is_constant;  // Add this field
+    int is_constant; 
     SymbolType symbol_type;
     DataType data_type;
     int initialized;
     int used;
     int scope_level;
+    int param_count;  
     struct symbol_table_entry *next;
 } SymbolTableEntry;
 
@@ -57,6 +60,9 @@ void enter_scope(SymbolTable *table);
 void exit_scope(SymbolTable *table);
 void print_symbol_table(SymbolTable *table);
 int variable_exists(SymbolTable *table, const char *name);
+int is_constant_var(SymbolTable *table, char *name);
+void store_param_count(SymbolTable *table, const char *function_name, int count);
+int get_param_count(SymbolTable *table, const char *function_name);
 // void check_variable_declaration(char *id);
 // void check_variable_use(char *id);
 // void add_variable_declaration(char *id, DataType type);

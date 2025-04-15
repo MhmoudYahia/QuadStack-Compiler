@@ -12,6 +12,28 @@ SymbolTable* create_symbol_table() {
     return table;
 }
 
+// Add this function to check if a variable is constant
+int is_constant_var(SymbolTable *table, char *name) {
+    SymbolTableEntry *entry = lookup_symbol_all_scopes(table, name);
+    if (entry) {
+        return entry->is_constant;
+    }
+    return 0;
+}
+void store_param_count(SymbolTable *table, const char *function_name, int count) {
+    SymbolTableEntry *entry = lookup_symbol_all_scopes(table, function_name);
+    if (entry != NULL && entry->symbol_type == SYM_FUNCTION) {
+        entry->param_count = count;
+    }
+}
+
+int get_param_count(SymbolTable *table, const char *function_name) {
+    SymbolTableEntry *entry = lookup_symbol_all_scopes(table, function_name);
+    if (entry != NULL && entry->symbol_type == SYM_FUNCTION) {
+        return entry->param_count;
+    }
+    return 0; // Default if function not found
+}
 SymbolTableEntry* lookup_symbol(SymbolTable *table, const char *name, int scope) {
     SymbolTableEntry *current = table->head;
     
@@ -143,9 +165,9 @@ void exit_scope(SymbolTable *table) {
 
 void print_symbol_table(SymbolTable *table) {
     printf("\n===== Symbol Table =====\n");
-    printf("%-20s %-12s %-8s %-12s %-8s %-6s %-6s\n", 
-           "Name", "Symbol Type", "Data Type", "Scope Level", "Constant", "Init", "Used");
-    printf("--------------------------------------------------------------------------------\n");
+    printf("%-20s %-12s %-8s %-12s %-8s %-6s %-6s %-6s\n", 
+           "Name", "Symbol Type", "Data Type", "Scope Level", "Constant", "Init", "Used", "Params");
+    printf("------------------------------------------------------------------------------------\n");
     
     SymbolTableEntry *current = table->head;
     
@@ -165,14 +187,23 @@ void print_symbol_table(SymbolTable *table) {
             case TYPE_FLOAT: data_type_str = "float"; break;
             case TYPE_CHAR: data_type_str = "char"; break;
             case TYPE_VOID: data_type_str = "void"; break;
+            case TYPE_BOOL: data_type_str = "bool"; break;
+            case TYPE_STRING: data_type_str = "string"; break;
             default: data_type_str = "unknown";
         }
         
-        printf("%-20s %-12s %-8s %-12d %-8s %-6s %-6s\n",
+        printf("%-20s %-12s %-8s %-12d %-8s %-6s %-6s ", 
                current->name, sym_type_str, data_type_str, current->scope_level,
                current->is_constant ? "Yes" : "No",
                current->initialized ? "Yes" : "No", 
                current->used ? "Yes" : "No");
+        
+        // Print param count only for functions
+        if (current->symbol_type == SYM_FUNCTION) {
+            printf("%-6d\n", current->param_count);
+        } else {
+            printf("-\n");
+        }
         
         current = current->next;
     }
