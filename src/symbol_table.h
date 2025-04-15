@@ -38,6 +38,8 @@ typedef struct symbol_table_entry {
     int used;
     int scope_level;
     int param_count;  
+    int is_array;       // Flag to indicate if this is an array
+    int array_size;     // Size of the array if applicable
     struct symbol_table_entry *next;
 } SymbolTableEntry;
 
@@ -64,7 +66,7 @@ int is_constant_var(SymbolTable *table, char *name);
 void store_param_count(SymbolTable *table, const char *function_name, int count);
 int get_param_count(SymbolTable *table, const char *function_name);
 DataType get_param_type(SymbolTable *table, const char *function_name, int param_index);
-
+void add_array_declaration(char *id, DataType type, int size);
 // void check_variable_declaration(char *id);
 // void check_variable_use(char *id);
 // void add_variable_declaration(char *id, DataType type);

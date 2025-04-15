@@ -80,7 +80,8 @@ SymbolTableEntry* insert_symbol(SymbolTable *table, const char *name, SymbolType
     entry->used = 0;
     entry->is_constant = 0;  // Initialize to 0 by default
     entry->scope_level = table->current_scope;
-    
+    entry->is_array = 0;      // Initialize array flag
+    entry->array_size = 0;    // Initialize array size to 0 by default
     // Insert at the beginning of the list
     entry->next = table->head;
     table->head = entry;
@@ -165,9 +166,9 @@ void exit_scope(SymbolTable *table) {
 
 void print_symbol_table(SymbolTable *table) {
     printf("\n===== Symbol Table =====\n");
-    printf("%-20s %-12s %-8s %-12s %-8s %-6s %-6s %-6s\n", 
-           "Name", "Symbol Type", "Data Type", "Scope Level", "Constant", "Init", "Used", "Params");
-    printf("------------------------------------------------------------------------------------\n");
+    printf("%-20s %-12s %-8s %-12s %-8s %-6s %-6s %-6s %-10s\n", 
+           "Name", "Symbol Type", "Data Type", "Scope Level", "Constant", "Init", "Used", "Params", "Array");
+    printf("-------------------------------------------------------------------------------------------\n");
     
     SymbolTableEntry *current = table->head;
     
@@ -192,21 +193,30 @@ void print_symbol_table(SymbolTable *table) {
             default: data_type_str = "unknown";
         }
         
+        // Print the actual entry data
         printf("%-20s %-12s %-8s %-12d %-8s %-6s %-6s ", 
                current->name, sym_type_str, data_type_str, current->scope_level,
                current->is_constant ? "Yes" : "No",
                current->initialized ? "Yes" : "No", 
                current->used ? "Yes" : "No");
         
-        // Print param count only for functions
+        // Print param count for functions or array info
         if (current->symbol_type == SYM_FUNCTION) {
-            printf("%-6d\n", current->param_count);
+            printf("%-6d ", current->param_count);
+        } else {
+            printf("-      ");
+        }
+        
+        // Print array info
+        if (current->is_array) {
+            printf("[%d]\n", current->array_size);
         } else {
             printf("-\n");
         }
         
         current = current->next;
     }
+    
     printf("===== End of Symbol Table =====\n\n");
 }
 
@@ -216,38 +226,40 @@ int variable_exists(SymbolTable *table, const char *name) {
 }
 
 DataType get_param_type(SymbolTable *table, const char *function_name, int param_index) {
-    // Find the function
+    // Find the function symbol first
+    SymbolTableEntry *func_entry = NULL;
     SymbolTableEntry *current = table->head;
+    int func_scope = 0;
     
-    // First, locate the function
+    // First pass: find the function and its scope
     while (current != NULL) {
         if (strcmp(current->name, function_name) == 0 && current->symbol_type == SYM_FUNCTION) {
+            func_entry = current;
+            func_scope = current->scope_level + 1; // Parameters are in function's scope
             break;
         }
         current = current->next;
     }
     
-    if (current == NULL) {
-        return TYPE_INT; // Default if function not found
+    if (func_entry == NULL) {
+        return TYPE_INT; // Function not found
     }
     
-    // Now find the parameter at the specified index
-    int current_index = 0;
+    // Second pass: count through parameters in the function's scope
     current = table->head;
+    int param_count = 0;
+    
     while (current != NULL) {
-        if (current->symbol_type == SYM_PARAMETER) {
-            // Parameters are stored in reverse order, so need to adjust the index
-            // For example, if a function has 3 params, they are stored as:
-            // param3, param2, param1
-            if (current_index == param_index) {
+        if (current->symbol_type == SYM_PARAMETER && current->scope_level == func_scope) {
+            if (param_count == param_index) {
                 return current->data_type;
             }
-            current_index++;
+            param_count++;
         }
         current = current->next;
     }
     
-    return TYPE_INT; // Default if parameter not found
+    return TYPE_INT; // Parameter not found
 }
 
 // void check_variable_declaration(char *id) {
