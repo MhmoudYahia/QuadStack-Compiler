@@ -63,6 +63,8 @@ int variable_exists(SymbolTable *table, const char *name);
 int is_constant_var(SymbolTable *table, char *name);
 void store_param_count(SymbolTable *table, const char *function_name, int count);
 int get_param_count(SymbolTable *table, const char *function_name);
+DataType get_param_type(SymbolTable *table, const char *function_name, int param_index);
+
 // void check_variable_declaration(char *id);
 // void check_variable_use(char *id);
 // void add_variable_declaration(char *id, DataType type);

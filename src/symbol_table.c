@@ -215,6 +215,41 @@ int variable_exists(SymbolTable *table, const char *name) {
     return lookup_symbol_all_scopes(table, name) != NULL;
 }
 
+DataType get_param_type(SymbolTable *table, const char *function_name, int param_index) {
+    // Find the function
+    SymbolTableEntry *current = table->head;
+    
+    // First, locate the function
+    while (current != NULL) {
+        if (strcmp(current->name, function_name) == 0 && current->symbol_type == SYM_FUNCTION) {
+            break;
+        }
+        current = current->next;
+    }
+    
+    if (current == NULL) {
+        return TYPE_INT; // Default if function not found
+    }
+    
+    // Now find the parameter at the specified index
+    int current_index = 0;
+    current = table->head;
+    while (current != NULL) {
+        if (current->symbol_type == SYM_PARAMETER) {
+            // Parameters are stored in reverse order, so need to adjust the index
+            // For example, if a function has 3 params, they are stored as:
+            // param3, param2, param1
+            if (current_index == param_index) {
+                return current->data_type;
+            }
+            current_index++;
+        }
+        current = current->next;
+    }
+    
+    return TYPE_INT; // Default if parameter not found
+}
+
 // void check_variable_declaration(char *id) {
 //     extern SymbolTable *symbol_table;
 //     if (lookup_symbol(symbol_table, id, symbol_table->current_scope) != NULL) {
