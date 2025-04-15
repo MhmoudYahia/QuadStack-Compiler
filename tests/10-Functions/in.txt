@@ -5,14 +5,14 @@ int sum(int x, int y) {
 sum("string",'g');
 int s = sum (5, 5);
 
-//too many arguments
+//too many arguments 
 int ss = sum (5, 5, 5);
 
 //too few arguments
 int sss = sum (5);
 
 //type mismatch error
-//string ssss = sum (5, 5);
+string ssss = sum (5, 5);
 
 string hello()
 {
@@ -24,18 +24,19 @@ void hello2()
 {
     string text ="hello";
     //void return error
-    //return text;
+    return text;
 }
+
 int test () {
     int aaaa = 4;
     // error missing return 
-    return aaaa;
+    //return aaaa;
 }
 
 int test2 () {
     string str = "string";
     // error mismatch return type
-    //return str;
+    return str;
     return 5;
 }
 

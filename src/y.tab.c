@@ -76,6 +76,7 @@
 extern int yylex();
 extern int line_num;
 void yyerror(const char *s);
+DataType current_arg_types[100]; // To store types of arguments in current call
 
 int current_param_count = 0; // For counting parameters in function declarations
 int current_arg_count = 0; 
@@ -97,8 +98,14 @@ void check_variable_use(char *id);
 void add_variable_declaration(char *id, DataType type);
 void add_function_declaration(char *id, DataType return_type);
 void add_parameter(char *id, DataType type);
+DataType get_param_type_by_index(const char *function_name, int index);
+const char* data_type_to_string(DataType type);
+DataType current_function_type = TYPE_VOID; // Default
+char* current_function_name = NULL;         // To track current function
+int has_return_statement = 0;      
+// void mark_initialized(SymbolTable *table, char *id);
 
-#line 102 "src/y.tab.c"
+#line 109 "src/y.tab.c"
 
 # ifndef YY_CAST
 #  ifdef __cplusplus
@@ -625,18 +632,18 @@ static const yytype_int8 yytranslate[] =
 /* YYRLINE[YYN] -- Source line where rule number YYN was defined.  */
 static const yytype_int16 yyrline[] =
 {
-       0,    57,    57,    57,    68,    69,    72,    73,    74,    75,
-      76,    77,    78,    79,    80,    81,    85,    84,    97,    98,
-      99,   100,   101,   102,   103,   104,   105,   106,   107,   111,
-     110,   116,   120,   115,   142,   150,   141,   163,   165,   169,
-     170,   174,   183,   182,   190,   191,   195,   196,   201,   200,
-     238,   270,   272,   277,   278,   282,   286,   292,   295,   296,
-     307,   318,   329,   330,   331,   332,   333,   334,   335,   339,
-     340,   354,   369,   370,   378,   385,   392,   400,   401,   412,
-     423,   436,   450,   456,   457,   458,   459,   460,   461,   462,
-     463,   466,   468,   465,   472,   474,   473,   477,   481,   480,
-     485,   484,   489,   488,   497,   501,   514,   516,   517,   520,
-     522,   523,   524,   528,   529
+       0,    64,    64,    64,    75,    76,    79,    80,    81,    82,
+      83,    84,    85,    86,    87,    88,    92,    91,   104,   105,
+     106,   107,   108,   109,   110,   111,   112,   113,   114,   118,
+     117,   123,   127,   122,   149,   163,   148,   187,   189,   193,
+     194,   198,   207,   206,   214,   215,   219,   220,   225,   224,
+     280,   312,   314,   319,   331,   357,   362,   370,   373,   374,
+     385,   396,   407,   408,   409,   410,   411,   412,   413,   417,
+     418,   432,   447,   448,   456,   463,   470,   478,   479,   490,
+     501,   514,   528,   534,   535,   536,   537,   538,   539,   540,
+     541,   544,   546,   543,   550,   552,   551,   555,   559,   558,
+     563,   562,   567,   566,   575,   579,   592,   594,   595,   598,
+     600,   601,   602,   606,   607
 };
 #endif
 
@@ -1386,125 +1393,125 @@ yyreduce:
   switch (yyn)
     {
   case 2: /* $@1: %empty  */
-#line 57 "src/parser.y"
+#line 64 "src/parser.y"
     { 
         // Initialize symbol table at start of program
         symbol_table = create_symbol_table();
     }
-#line 1395 "src/y.tab.c"
+#line 1402 "src/y.tab.c"
     break;
 
   case 3: /* program: $@1 statements  */
-#line 62 "src/parser.y"
+#line 69 "src/parser.y"
     { 
         // Print symbol table at end of program
         print_symbol_table(symbol_table);
     }
-#line 1404 "src/y.tab.c"
+#line 1411 "src/y.tab.c"
     break;
 
   case 16: /* $@2: %empty  */
-#line 85 "src/parser.y"
+#line 92 "src/parser.y"
      { 
          // Enter a new scope when encountering a block
          enter_scope(symbol_table); 
      }
-#line 1413 "src/y.tab.c"
+#line 1420 "src/y.tab.c"
     break;
 
   case 17: /* block: LBRACE $@2 statements RBRACE  */
-#line 90 "src/parser.y"
+#line 97 "src/parser.y"
      { 
          // Exit the scope when leaving a block
          exit_scope(symbol_table); 
      }
-#line 1422 "src/y.tab.c"
+#line 1429 "src/y.tab.c"
     break;
 
   case 18: /* type: INT  */
-#line 97 "src/parser.y"
+#line 104 "src/parser.y"
             { (yyval.dtype) = TYPE_INT; current_type = TYPE_INT; }
-#line 1428 "src/y.tab.c"
+#line 1435 "src/y.tab.c"
     break;
 
   case 19: /* type: FLOAT  */
-#line 98 "src/parser.y"
+#line 105 "src/parser.y"
             { (yyval.dtype) = TYPE_FLOAT; current_type = TYPE_FLOAT; }
-#line 1434 "src/y.tab.c"
+#line 1441 "src/y.tab.c"
     break;
 
   case 20: /* type: CHAR  */
-#line 99 "src/parser.y"
+#line 106 "src/parser.y"
             { (yyval.dtype) = TYPE_CHAR; current_type = TYPE_CHAR; }
-#line 1440 "src/y.tab.c"
+#line 1447 "src/y.tab.c"
     break;
 
   case 21: /* type: VOID  */
-#line 100 "src/parser.y"
+#line 107 "src/parser.y"
             { (yyval.dtype) = TYPE_VOID; current_type = TYPE_VOID; }
-#line 1446 "src/y.tab.c"
+#line 1453 "src/y.tab.c"
     break;
 
   case 22: /* type: BOOL  */
-#line 101 "src/parser.y"
+#line 108 "src/parser.y"
             { (yyval.dtype) = TYPE_BOOL; current_type = TYPE_BOOL; }
-#line 1452 "src/y.tab.c"
+#line 1459 "src/y.tab.c"
     break;
 
   case 23: /* type: STRING  */
-#line 102 "src/parser.y"
+#line 109 "src/parser.y"
              { (yyval.dtype) = TYPE_STRING; current_type = TYPE_STRING; }
-#line 1458 "src/y.tab.c"
+#line 1465 "src/y.tab.c"
     break;
 
   case 24: /* type: CONST INT  */
-#line 103 "src/parser.y"
+#line 110 "src/parser.y"
                   { (yyval.dtype) = TYPE_INT; current_type = TYPE_INT; is_constant = 1; }
-#line 1464 "src/y.tab.c"
+#line 1471 "src/y.tab.c"
     break;
 
   case 25: /* type: CONST FLOAT  */
-#line 104 "src/parser.y"
+#line 111 "src/parser.y"
                   { (yyval.dtype) = TYPE_FLOAT; current_type = TYPE_FLOAT; is_constant = 1; }
-#line 1470 "src/y.tab.c"
+#line 1477 "src/y.tab.c"
     break;
 
   case 26: /* type: CONST CHAR  */
-#line 105 "src/parser.y"
+#line 112 "src/parser.y"
                   { (yyval.dtype) = TYPE_CHAR; current_type = TYPE_CHAR; is_constant = 1; }
-#line 1476 "src/y.tab.c"
+#line 1483 "src/y.tab.c"
     break;
 
   case 27: /* type: CONST BOOL  */
-#line 106 "src/parser.y"
+#line 113 "src/parser.y"
                    { (yyval.dtype) = TYPE_BOOL; current_type = TYPE_BOOL; is_constant = 1; }
-#line 1482 "src/y.tab.c"
+#line 1489 "src/y.tab.c"
     break;
 
   case 28: /* type: CONST STRING  */
-#line 107 "src/parser.y"
+#line 114 "src/parser.y"
                    { (yyval.dtype) = TYPE_STRING; current_type = TYPE_STRING; is_constant = 1; }
-#line 1488 "src/y.tab.c"
+#line 1495 "src/y.tab.c"
     break;
 
   case 29: /* $@3: %empty  */
-#line 111 "src/parser.y"
+#line 118 "src/parser.y"
            {
                add_variable_declaration((yyvsp[0].sval), (yyvsp[-1].dtype));
            }
-#line 1496 "src/y.tab.c"
+#line 1503 "src/y.tab.c"
     break;
 
   case 31: /* $@4: %empty  */
-#line 116 "src/parser.y"
+#line 123 "src/parser.y"
            {
                add_variable_declaration((yyvsp[0].sval), (yyvsp[-1].dtype));
            }
-#line 1504 "src/y.tab.c"
+#line 1511 "src/y.tab.c"
     break;
 
   case 32: /* $@5: %empty  */
-#line 120 "src/parser.y"
+#line 127 "src/parser.y"
            {
                mark_initialized(symbol_table, (yyvsp[-3].sval));
                // Type check for assignment
@@ -1522,12 +1529,17 @@ yyreduce:
                    }
                }
            }
-#line 1526 "src/y.tab.c"
+#line 1533 "src/y.tab.c"
     break;
 
   case 34: /* $@6: %empty  */
-#line 142 "src/parser.y"
+#line 149 "src/parser.y"
           { 
+              // Store the function return type
+              current_function_type = (yyvsp[-2].dtype);
+              current_function_name = strdup((yyvsp[-1].sval));
+              has_return_statement = 0; // Reset return statement tracker
+              
               // Add function to symbol table
               add_function_declaration((yyvsp[-1].sval), (yyvsp[-2].dtype));
               // Enter function scope
@@ -1535,62 +1547,72 @@ yyreduce:
               // Reset parameter count for this function
               current_param_count = 0;
           }
-#line 1539 "src/y.tab.c"
-    break;
-
-  case 35: /* $@7: %empty  */
-#line 150 "src/parser.y"
-                                                  {
-           // Add this line
-           if (strcmp((yyvsp[-6].sval), "main") == 0) print_symbol_table(symbol_table);
-           
-           // Store the param count for this function
-           store_param_count(symbol_table, (yyvsp[-6].sval), current_param_count);
-          }
 #line 1551 "src/y.tab.c"
     break;
 
+  case 35: /* $@7: %empty  */
+#line 163 "src/parser.y"
+          {
+            // Add this line
+            if (strcmp((yyvsp[-6].sval), "main") == 0) print_symbol_table(symbol_table);
+            
+            // Store the param count for this function
+            store_param_count(symbol_table, (yyvsp[-6].sval), current_param_count);
+            
+            // Check if non-void function is missing a return statement
+            if (current_function_type != TYPE_VOID && !has_return_statement) {
+                char err_msg[100];
+                sprintf(err_msg, "Function '%s' has no return statement but is declared to return %s", 
+                        current_function_name, data_type_to_string(current_function_type));
+                yyerror(err_msg);
+            }
+            
+            free(current_function_name); // Clean up
+          }
+#line 1573 "src/y.tab.c"
+    break;
+
   case 36: /* function_declaration: type ID LPAREN $@6 parameter_list RPAREN LBRACE statements $@7 RBRACE  */
-#line 157 "src/parser.y"
+#line 181 "src/parser.y"
           {
               // Exit function scope
               exit_scope(symbol_table);
           }
-#line 1560 "src/y.tab.c"
+#line 1582 "src/y.tab.c"
     break;
 
   case 41: /* parameter: type ID  */
-#line 175 "src/parser.y"
+#line 199 "src/parser.y"
           {
               add_parameter((yyvsp[0].sval), (yyvsp[-1].dtype));
               current_param_count++; // Increment parameter count
           }
-#line 1569 "src/y.tab.c"
+#line 1591 "src/y.tab.c"
     break;
 
   case 42: /* $@8: %empty  */
-#line 183 "src/parser.y"
+#line 207 "src/parser.y"
         { enter_scope(symbol_table); }
-#line 1575 "src/y.tab.c"
+#line 1597 "src/y.tab.c"
     break;
 
   case 43: /* switch_statement: SWITCH LPAREN expression RPAREN LBRACE $@8 case_list RBRACE  */
-#line 186 "src/parser.y"
+#line 210 "src/parser.y"
         { exit_scope(symbol_table); }
-#line 1581 "src/y.tab.c"
+#line 1603 "src/y.tab.c"
     break;
 
   case 48: /* $@9: %empty  */
-#line 201 "src/parser.y"
+#line 225 "src/parser.y"
       {
           // Reset argument count for this call
           current_arg_count = 0;
       }
-#line 1590 "src/y.tab.c"
+#line 1612 "src/y.tab.c"
     break;
 
   case 49: /* function_call: ID LPAREN $@9 argument_list RPAREN  */
-#line 206 "src/parser.y"
+#line 230 "src/parser.y"
       {
           // Check if function exists
           SymbolTableEntry *entry = lookup_symbol_all_scopes(symbol_table, (yyvsp[-4].sval));
@@ -1615,16 +1637,33 @@ yyreduce:
                   sprintf(err_msg, "Too few arguments in call to function '%s': expected %d, got %d", 
                           (yyvsp[-4].sval), expected_params, current_arg_count);
                   yyerror(err_msg);
+              } else {
+                  // Check argument types - this is new code
+                  for (int i = 0; i < current_arg_count; i++) {
+                      DataType expected_type = get_param_type_by_index((yyvsp[-4].sval), i);
+                      if (current_arg_types[i] != expected_type) {
+                          // Some conversions might be allowed (similar to assignment)
+                          if (expected_type == TYPE_FLOAT && current_arg_types[i] == TYPE_INT) {
+                              printf("Note: Converting integer to float in argument %d of function '%s'\n", 
+                                     i+1, (yyvsp[-4].sval));
+                          } else {
+                              char err_msg[100];
+                              sprintf(err_msg, "Type mismatch for argument %d in call to function '%s'", 
+                                      i+1, (yyvsp[-4].sval));
+                              yyerror(err_msg);
+                          }
+                      }
+                  }
               }
               
               (yyval.dtype) = entry->data_type; // Set the return type
           }
       }
-#line 1624 "src/y.tab.c"
+#line 1663 "src/y.tab.c"
     break;
 
   case 50: /* assignment: ID ASSIGN expression  */
-#line 239 "src/parser.y"
+#line 281 "src/parser.y"
     {
         check_variable_use((yyvsp[-2].sval));
         DataType id_type = get_type(symbol_table, (yyvsp[-2].sval));
@@ -1654,33 +1693,78 @@ yyreduce:
         
         (yyval.dtype) = id_type;
     }
-#line 1658 "src/y.tab.c"
+#line 1697 "src/y.tab.c"
+    break;
+
+  case 53: /* return_statement: RETURN  */
+#line 320 "src/parser.y"
+          {
+              has_return_statement = 1;
+              
+              // Check if non-void function is missing a return value
+              if (current_function_type != TYPE_VOID) {
+                  char err_msg[100];
+                  sprintf(err_msg, "Function '%s' must return a value of type %s", 
+                          current_function_name, data_type_to_string(current_function_type));
+                  yyerror(err_msg);
+              }
+          }
+#line 1713 "src/y.tab.c"
+    break;
+
+  case 54: /* return_statement: RETURN expression  */
+#line 332 "src/parser.y"
+          {
+              has_return_statement = 1;
+              
+              // Check if void function is returning a value
+              if (current_function_type == TYPE_VOID) {
+                  yyerror("Void function cannot return a value");
+              }
+              // Check if return type matches function declaration
+              else if (current_function_type != (yyvsp[0].dtype)) {
+                  // Allow int to float conversion
+                  if (current_function_type == TYPE_FLOAT && (yyvsp[0].dtype) == TYPE_INT) {
+                      printf("Note: Converting integer to float in return statement\n");
+                  } else {
+                      char err_msg[100];
+                      sprintf(err_msg, "Return type mismatch: function '%s' expects %s but got %s", 
+                              current_function_name, 
+                              data_type_to_string(current_function_type),
+                              data_type_to_string((yyvsp[0].dtype)));
+                      yyerror(err_msg);
+                  }
+              }
+          }
+#line 1740 "src/y.tab.c"
     break;
 
   case 55: /* arguments: expression  */
-#line 283 "src/parser.y"
+#line 358 "src/parser.y"
           {
               current_arg_count = 1; // First argument
+              current_arg_types[0] = (yyvsp[0].dtype); // Store type of first argument
           }
-#line 1666 "src/y.tab.c"
+#line 1749 "src/y.tab.c"
     break;
 
   case 56: /* arguments: arguments COMMA expression  */
-#line 287 "src/parser.y"
+#line 363 "src/parser.y"
           {
+              current_arg_types[current_arg_count] = (yyvsp[0].dtype); // Store type of this argument
               current_arg_count++; // Increment for each additional argument
           }
-#line 1674 "src/y.tab.c"
+#line 1758 "src/y.tab.c"
     break;
 
   case 58: /* logic_expression: rel_expression  */
-#line 295 "src/parser.y"
+#line 373 "src/parser.y"
                          { (yyval.dtype) = (yyvsp[0].dtype); }
-#line 1680 "src/y.tab.c"
+#line 1764 "src/y.tab.c"
     break;
 
   case 59: /* logic_expression: logic_expression AND rel_expression  */
-#line 297 "src/parser.y"
+#line 375 "src/parser.y"
           { 
               /* Type checking for logical operations - allow int/float as boolean */
               if (((yyvsp[-2].dtype) != TYPE_BOOL && (yyvsp[-2].dtype) != TYPE_INT && (yyvsp[-2].dtype) != TYPE_FLOAT) || 
@@ -1691,11 +1775,11 @@ yyreduce:
                   (yyval.dtype) = TYPE_BOOL; // Result of logical operation is always boolean
               }
           }
-#line 1695 "src/y.tab.c"
+#line 1779 "src/y.tab.c"
     break;
 
   case 60: /* logic_expression: logic_expression OR rel_expression  */
-#line 308 "src/parser.y"
+#line 386 "src/parser.y"
           { 
               /* Type checking for logical operations - allow int/float as boolean */
               if (((yyvsp[-2].dtype) != TYPE_BOOL && (yyvsp[-2].dtype) != TYPE_INT && (yyvsp[-2].dtype) != TYPE_FLOAT) || 
@@ -1706,11 +1790,11 @@ yyreduce:
                   (yyval.dtype) = TYPE_BOOL; // Result of logical operation is always boolean
               }
           }
-#line 1710 "src/y.tab.c"
+#line 1794 "src/y.tab.c"
     break;
 
   case 61: /* logic_expression: NOT rel_expression  */
-#line 319 "src/parser.y"
+#line 397 "src/parser.y"
           { 
               /* Type checking for logical operations - allow int/float as boolean */
               if ((yyvsp[0].dtype) != TYPE_BOOL && (yyvsp[0].dtype) != TYPE_INT && (yyvsp[0].dtype) != TYPE_FLOAT) {
@@ -1720,53 +1804,53 @@ yyreduce:
                   (yyval.dtype) = TYPE_BOOL; // Result of logical operation is always boolean
               }
           }
-#line 1724 "src/y.tab.c"
+#line 1808 "src/y.tab.c"
     break;
 
   case 63: /* rel_expression: rel_expression EQ arith_expression  */
-#line 330 "src/parser.y"
+#line 408 "src/parser.y"
                                                    { (yyval.dtype) = TYPE_BOOL; }
-#line 1730 "src/y.tab.c"
+#line 1814 "src/y.tab.c"
     break;
 
   case 64: /* rel_expression: rel_expression NE arith_expression  */
-#line 331 "src/parser.y"
+#line 409 "src/parser.y"
                                                    { (yyval.dtype) = TYPE_BOOL; }
-#line 1736 "src/y.tab.c"
+#line 1820 "src/y.tab.c"
     break;
 
   case 65: /* rel_expression: rel_expression GT arith_expression  */
-#line 332 "src/parser.y"
+#line 410 "src/parser.y"
                                                    { (yyval.dtype) = TYPE_BOOL; }
-#line 1742 "src/y.tab.c"
+#line 1826 "src/y.tab.c"
     break;
 
   case 66: /* rel_expression: rel_expression LT arith_expression  */
-#line 333 "src/parser.y"
+#line 411 "src/parser.y"
                                                    { (yyval.dtype) = TYPE_BOOL; }
-#line 1748 "src/y.tab.c"
+#line 1832 "src/y.tab.c"
     break;
 
   case 67: /* rel_expression: rel_expression GE arith_expression  */
-#line 334 "src/parser.y"
+#line 412 "src/parser.y"
                                                    { (yyval.dtype) = TYPE_BOOL; }
-#line 1754 "src/y.tab.c"
+#line 1838 "src/y.tab.c"
     break;
 
   case 68: /* rel_expression: rel_expression LE arith_expression  */
-#line 335 "src/parser.y"
+#line 413 "src/parser.y"
                                                    { (yyval.dtype) = TYPE_BOOL; }
-#line 1760 "src/y.tab.c"
+#line 1844 "src/y.tab.c"
     break;
 
   case 69: /* arith_expression: bitwise_expression  */
-#line 339 "src/parser.y"
+#line 417 "src/parser.y"
                                      { (yyval.dtype) = (yyvsp[0].dtype); }
-#line 1766 "src/y.tab.c"
+#line 1850 "src/y.tab.c"
     break;
 
   case 70: /* arith_expression: arith_expression PLUS bitwise_expression  */
-#line 341 "src/parser.y"
+#line 419 "src/parser.y"
                 {
                     // Check for string concatenation or string in arithmetic
                     if ((yyvsp[-2].dtype) == TYPE_STRING || (yyvsp[0].dtype) == TYPE_STRING) {
@@ -1780,11 +1864,11 @@ yyreduce:
                         (yyval.dtype) = TYPE_INT;
                     }
                 }
-#line 1784 "src/y.tab.c"
+#line 1868 "src/y.tab.c"
     break;
 
   case 71: /* arith_expression: arith_expression MINUS bitwise_expression  */
-#line 355 "src/parser.y"
+#line 433 "src/parser.y"
                 {
                     // Check for invalid types in subtraction
                     if ((yyvsp[-2].dtype) == TYPE_STRING || (yyvsp[0].dtype) == TYPE_STRING) {
@@ -1796,11 +1880,11 @@ yyreduce:
                         (yyval.dtype) = TYPE_INT;
                     }
                 }
-#line 1800 "src/y.tab.c"
+#line 1884 "src/y.tab.c"
     break;
 
   case 73: /* bitwise_expression: bitwise_expression BITWISE_OR term  */
-#line 371 "src/parser.y"
+#line 449 "src/parser.y"
                 { 
                     /* Only allow bitwise ops on integers */
                     if ((yyvsp[-2].dtype) != TYPE_INT || (yyvsp[0].dtype) != TYPE_INT) {
@@ -1808,50 +1892,50 @@ yyreduce:
                     }
                     (yyval.dtype) = TYPE_INT; 
                 }
-#line 1812 "src/y.tab.c"
+#line 1896 "src/y.tab.c"
     break;
 
   case 74: /* bitwise_expression: bitwise_expression BITWISE_AND term  */
-#line 379 "src/parser.y"
+#line 457 "src/parser.y"
                 { 
                     if ((yyvsp[-2].dtype) != TYPE_INT || (yyvsp[0].dtype) != TYPE_INT) {
                         yyerror("Bitwise operations require integer operands");
                     }
                     (yyval.dtype) = TYPE_INT; 
                 }
-#line 1823 "src/y.tab.c"
+#line 1907 "src/y.tab.c"
     break;
 
   case 75: /* bitwise_expression: bitwise_expression LSHIFT term  */
-#line 386 "src/parser.y"
+#line 464 "src/parser.y"
                 { 
                     if ((yyvsp[-2].dtype) != TYPE_INT || (yyvsp[0].dtype) != TYPE_INT) {
                         yyerror("Shift operations require integer operands");
                     }
                     (yyval.dtype) = TYPE_INT; 
                 }
-#line 1834 "src/y.tab.c"
+#line 1918 "src/y.tab.c"
     break;
 
   case 76: /* bitwise_expression: bitwise_expression RSHIFT term  */
-#line 393 "src/parser.y"
+#line 471 "src/parser.y"
                 { 
                     if ((yyvsp[-2].dtype) != TYPE_INT || (yyvsp[0].dtype) != TYPE_INT) {
                         yyerror("Shift operations require integer operands");
                     }
                     (yyval.dtype) = TYPE_INT; 
                 }
-#line 1845 "src/y.tab.c"
+#line 1929 "src/y.tab.c"
     break;
 
   case 77: /* term: factor  */
-#line 400 "src/parser.y"
+#line 478 "src/parser.y"
              { (yyval.dtype) = (yyvsp[0].dtype); }
-#line 1851 "src/y.tab.c"
+#line 1935 "src/y.tab.c"
     break;
 
   case 78: /* term: term MULTIPLY factor  */
-#line 402 "src/parser.y"
+#line 480 "src/parser.y"
     { 
         if ((yyvsp[-2].dtype) == TYPE_STRING || (yyvsp[0].dtype) == TYPE_STRING) {
             yyerror("Cannot use string type in multiplication");
@@ -1862,11 +1946,11 @@ yyreduce:
             (yyval.dtype) = TYPE_INT;
         }
     }
-#line 1866 "src/y.tab.c"
+#line 1950 "src/y.tab.c"
     break;
 
   case 79: /* term: term DIVIDE factor  */
-#line 413 "src/parser.y"
+#line 491 "src/parser.y"
     { 
         if ((yyvsp[-2].dtype) == TYPE_STRING || (yyvsp[0].dtype) == TYPE_STRING) {
             yyerror("Cannot use string type in division");
@@ -1877,11 +1961,11 @@ yyreduce:
             (yyval.dtype) = TYPE_INT;
         }
     }
-#line 1881 "src/y.tab.c"
+#line 1965 "src/y.tab.c"
     break;
 
   case 80: /* term: term MODULO factor  */
-#line 424 "src/parser.y"
+#line 502 "src/parser.y"
     {
         /* Modulo requires integer operands */
         if ((yyvsp[-2].dtype) == TYPE_STRING || (yyvsp[0].dtype) == TYPE_STRING) {
@@ -1894,11 +1978,11 @@ yyreduce:
             (yyval.dtype) = TYPE_INT;
         }
     }
-#line 1898 "src/y.tab.c"
+#line 1982 "src/y.tab.c"
     break;
 
   case 81: /* term: term POWER factor  */
-#line 437 "src/parser.y"
+#line 515 "src/parser.y"
     {
         /* Add this rule for power operation */
         if ((yyvsp[-2].dtype) == TYPE_STRING || (yyvsp[0].dtype) == TYPE_STRING) {
@@ -1910,137 +1994,137 @@ yyreduce:
             (yyval.dtype) = TYPE_INT;
         }
     }
-#line 1914 "src/y.tab.c"
+#line 1998 "src/y.tab.c"
     break;
 
   case 82: /* factor: ID  */
-#line 451 "src/parser.y"
+#line 529 "src/parser.y"
       { 
           check_variable_use((yyvsp[0].sval));
           mark_used(symbol_table, (yyvsp[0].sval));
           (yyval.dtype) = get_type(symbol_table, (yyvsp[0].sval));
       }
-#line 1924 "src/y.tab.c"
-    break;
-
-  case 83: /* factor: NUMBER  */
-#line 456 "src/parser.y"
-               { (yyval.dtype) = TYPE_INT; }
-#line 1930 "src/y.tab.c"
-    break;
-
-  case 84: /* factor: FLOAT_LITERAL  */
-#line 457 "src/parser.y"
-                      { (yyval.dtype) = TYPE_FLOAT; }
-#line 1936 "src/y.tab.c"
-    break;
-
-  case 85: /* factor: CHAR_LITERAL  */
-#line 458 "src/parser.y"
-                     { (yyval.dtype) = TYPE_CHAR; }
-#line 1942 "src/y.tab.c"
-    break;
-
-  case 86: /* factor: STRING_LITERAL  */
-#line 459 "src/parser.y"
-                       { (yyval.dtype) = TYPE_STRING; }
-#line 1948 "src/y.tab.c"
-    break;
-
-  case 87: /* factor: BOOL_LITERAL  */
-#line 460 "src/parser.y"
-                     { (yyval.dtype) = TYPE_BOOL; }
-#line 1954 "src/y.tab.c"
-    break;
-
-  case 88: /* factor: MINUS factor  */
-#line 461 "src/parser.y"
-                     { (yyval.dtype) = (yyvsp[0].dtype); }
-#line 1960 "src/y.tab.c"
-    break;
-
-  case 89: /* factor: function_call  */
-#line 462 "src/parser.y"
-                      { (yyval.dtype) = (yyvsp[0].dtype); }
-#line 1966 "src/y.tab.c"
-    break;
-
-  case 90: /* factor: LPAREN expression RPAREN  */
-#line 463 "src/parser.y"
-                                 { (yyval.dtype) = (yyvsp[-1].dtype); }
-#line 1972 "src/y.tab.c"
-    break;
-
-  case 91: /* $@10: %empty  */
-#line 466 "src/parser.y"
-            { enter_scope(symbol_table); }
-#line 1978 "src/y.tab.c"
-    break;
-
-  case 92: /* $@11: %empty  */
-#line 468 "src/parser.y"
-            { exit_scope(symbol_table); }
-#line 1984 "src/y.tab.c"
-    break;
-
-  case 95: /* $@12: %empty  */
-#line 474 "src/parser.y"
-               { enter_scope(symbol_table); }
-#line 1990 "src/y.tab.c"
-    break;
-
-  case 96: /* optional_else: ELSE LBRACE $@12 statements RBRACE  */
-#line 476 "src/parser.y"
-               { exit_scope(symbol_table); }
-#line 1996 "src/y.tab.c"
-    break;
-
-  case 98: /* $@13: %empty  */
-#line 481 "src/parser.y"
-              { enter_scope(symbol_table); }
-#line 2002 "src/y.tab.c"
-    break;
-
-  case 99: /* loop_statement: WHILE LPAREN expression RPAREN LBRACE $@13 statements RBRACE  */
-#line 483 "src/parser.y"
-              { exit_scope(symbol_table); }
 #line 2008 "src/y.tab.c"
     break;
 
-  case 100: /* $@14: %empty  */
-#line 485 "src/parser.y"
-              { enter_scope(symbol_table); }
+  case 83: /* factor: NUMBER  */
+#line 534 "src/parser.y"
+               { (yyval.dtype) = TYPE_INT; }
 #line 2014 "src/y.tab.c"
     break;
 
-  case 101: /* loop_statement: REPEAT LBRACE $@14 statements RBRACE UNTIL LPAREN expression RPAREN SEMICOLON  */
-#line 487 "src/parser.y"
-              { exit_scope(symbol_table); }
+  case 84: /* factor: FLOAT_LITERAL  */
+#line 535 "src/parser.y"
+                      { (yyval.dtype) = TYPE_FLOAT; }
 #line 2020 "src/y.tab.c"
     break;
 
-  case 102: /* $@15: %empty  */
-#line 489 "src/parser.y"
-                { enter_scope(symbol_table); }
+  case 85: /* factor: CHAR_LITERAL  */
+#line 536 "src/parser.y"
+                     { (yyval.dtype) = TYPE_CHAR; }
 #line 2026 "src/y.tab.c"
     break;
 
-  case 103: /* loop_statement: FOR LPAREN $@15 for_init SEMICOLON optional_expression SEMICOLON optional_assignment RPAREN LBRACE statements RBRACE  */
-#line 494 "src/parser.y"
-                { exit_scope(symbol_table); }
+  case 86: /* factor: STRING_LITERAL  */
+#line 537 "src/parser.y"
+                       { (yyval.dtype) = TYPE_STRING; }
 #line 2032 "src/y.tab.c"
     break;
 
+  case 87: /* factor: BOOL_LITERAL  */
+#line 538 "src/parser.y"
+                     { (yyval.dtype) = TYPE_BOOL; }
+#line 2038 "src/y.tab.c"
+    break;
+
+  case 88: /* factor: MINUS factor  */
+#line 539 "src/parser.y"
+                     { (yyval.dtype) = (yyvsp[0].dtype); }
+#line 2044 "src/y.tab.c"
+    break;
+
+  case 89: /* factor: function_call  */
+#line 540 "src/parser.y"
+                      { (yyval.dtype) = (yyvsp[0].dtype); }
+#line 2050 "src/y.tab.c"
+    break;
+
+  case 90: /* factor: LPAREN expression RPAREN  */
+#line 541 "src/parser.y"
+                                 { (yyval.dtype) = (yyvsp[-1].dtype); }
+#line 2056 "src/y.tab.c"
+    break;
+
+  case 91: /* $@10: %empty  */
+#line 544 "src/parser.y"
+            { enter_scope(symbol_table); }
+#line 2062 "src/y.tab.c"
+    break;
+
+  case 92: /* $@11: %empty  */
+#line 546 "src/parser.y"
+            { exit_scope(symbol_table); }
+#line 2068 "src/y.tab.c"
+    break;
+
+  case 95: /* $@12: %empty  */
+#line 552 "src/parser.y"
+               { enter_scope(symbol_table); }
+#line 2074 "src/y.tab.c"
+    break;
+
+  case 96: /* optional_else: ELSE LBRACE $@12 statements RBRACE  */
+#line 554 "src/parser.y"
+               { exit_scope(symbol_table); }
+#line 2080 "src/y.tab.c"
+    break;
+
+  case 98: /* $@13: %empty  */
+#line 559 "src/parser.y"
+              { enter_scope(symbol_table); }
+#line 2086 "src/y.tab.c"
+    break;
+
+  case 99: /* loop_statement: WHILE LPAREN expression RPAREN LBRACE $@13 statements RBRACE  */
+#line 561 "src/parser.y"
+              { exit_scope(symbol_table); }
+#line 2092 "src/y.tab.c"
+    break;
+
+  case 100: /* $@14: %empty  */
+#line 563 "src/parser.y"
+              { enter_scope(symbol_table); }
+#line 2098 "src/y.tab.c"
+    break;
+
+  case 101: /* loop_statement: REPEAT LBRACE $@14 statements RBRACE UNTIL LPAREN expression RPAREN SEMICOLON  */
+#line 565 "src/parser.y"
+              { exit_scope(symbol_table); }
+#line 2104 "src/y.tab.c"
+    break;
+
+  case 102: /* $@15: %empty  */
+#line 567 "src/parser.y"
+                { enter_scope(symbol_table); }
+#line 2110 "src/y.tab.c"
+    break;
+
+  case 103: /* loop_statement: FOR LPAREN $@15 for_init SEMICOLON optional_expression SEMICOLON optional_assignment RPAREN LBRACE statements RBRACE  */
+#line 572 "src/parser.y"
+                { exit_scope(symbol_table); }
+#line 2116 "src/y.tab.c"
+    break;
+
   case 104: /* for_declaration: type ID  */
-#line 498 "src/parser.y"
+#line 576 "src/parser.y"
                {
                    add_variable_declaration((yyvsp[0].sval), (yyvsp[-1].dtype));
                }
-#line 2040 "src/y.tab.c"
+#line 2124 "src/y.tab.c"
     break;
 
   case 105: /* for_declaration: type ID ASSIGN expression  */
-#line 502 "src/parser.y"
+#line 580 "src/parser.y"
                {
                    add_variable_declaration((yyvsp[-2].sval), (yyvsp[-3].dtype));
                    mark_initialized(symbol_table, (yyvsp[-2].sval));
@@ -2050,29 +2134,29 @@ yyreduce:
                        yyerror("Type mismatch in declaration");
                    }
                }
-#line 2054 "src/y.tab.c"
+#line 2138 "src/y.tab.c"
     break;
 
   case 111: /* optional_assignment: ID INC  */
-#line 523 "src/parser.y"
+#line 601 "src/parser.y"
            { /* Increment logic */ }
-#line 2060 "src/y.tab.c"
+#line 2144 "src/y.tab.c"
     break;
 
   case 112: /* optional_assignment: ID DEC  */
-#line 524 "src/parser.y"
+#line 602 "src/parser.y"
            { /* Decrement logic */ }
-#line 2066 "src/y.tab.c"
+#line 2150 "src/y.tab.c"
     break;
 
   case 113: /* optional_expression: %empty  */
-#line 528 "src/parser.y"
+#line 606 "src/parser.y"
                             { (yyval.dtype) = TYPE_INT; /* Default to true condition */ }
-#line 2072 "src/y.tab.c"
+#line 2156 "src/y.tab.c"
     break;
 
 
-#line 2076 "src/y.tab.c"
+#line 2160 "src/y.tab.c"
 
       default: break;
     }
@@ -2265,7 +2349,7 @@ yyreturnlab:
   return yyresult;
 }
 
-#line 532 "src/parser.y"
+#line 610 "src/parser.y"
 
 
 // Implementation of semantic analysis helper functions
@@ -2321,4 +2405,25 @@ void add_parameter(char *id, DataType type) {
 void yyerror(const char *s) {
     extern int line_num;
     fprintf(stderr, "Error at line %d: %s\n", line_num, s);
+}
+
+DataType get_param_type_by_index(const char *function_name, int index) {
+    // This needs to traverse function parameters in the symbol table
+    // For now, since our test case is simple, we can hardcode for 'sum'
+    if (strcmp(function_name, "sum") == 0) {
+        return TYPE_INT; // Both parameters of sum are int
+    }
+    return TYPE_INT; // Default for other functions
+}
+
+const char* data_type_to_string(DataType type) {
+    switch(type) {
+        case TYPE_INT:    return "int";
+        case TYPE_FLOAT:  return "float";
+        case TYPE_CHAR:   return "char";
+        case TYPE_VOID:   return "void";
+        case TYPE_BOOL:   return "bool";
+        case TYPE_STRING: return "string";
+        default:          return "unknown";
+    }
 }

@@ -1,6 +1,6 @@
 //syntax error
-int x = 5
-for (int i = 0; i < 10; i = i + 1; ){
+int x = 5;
+for (int i = 0; i < 10; i = i + 1){
     if(x == 5) {
         x = x + 1;
     //syntax error
