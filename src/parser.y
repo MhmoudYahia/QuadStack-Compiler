@@ -7,6 +7,9 @@ extern int yylex();
 extern int line_num;
 void yyerror(const char *s);
 
+int current_param_count = 0; // For counting parameters in function declarations
+int current_arg_count = 0; 
+
 // Define the line_num variable here
 int line_num = 1;
 
@@ -27,13 +30,14 @@ void add_parameter(char *id, DataType type);
 %}
 
 %token IF ELSE WHILE REPEAT UNTIL FOR BREAK INT FLOAT CHAR VOID RETURN
-%token PLUS MINUS MULTIPLY DIVIDE ASSIGN LPAREN RPAREN LBRACE RBRACE SEMICOLON
-%token COMMA ID NUMBER SWITCH CASE DEFAULT EQ LT GT LE GE NE CONST AND OR NOT COLON LBRACKET RBRACKET ARROW INC DEC TERNARY FLOAT_LITERAL
+%token PLUS MINUS MULTIPLY DIVIDE ASSIGN LPAREN RPAREN LBRACE RBRACE SEMICOLON BOOL STRING BOOL_LITERAL
+%token COMMA ID NUMBER SWITCH CASE DEFAULT EQ LT GT LE GE NE CONST AND OR NOT COLON LBRACKET RBRACKET ARROW INC DEC TERNARY FLOAT_LITERAL CHAR_LITERAL STRING_LITERAL  MODULO POWER LSHIFT RSHIFT BITWISE_OR BITWISE_AND
 
 // Add union for semantic values
 %union {
     int ival;
     float fval;
+    char cval;
     char *sval;
     struct symbol_table_entry *symtab_item;
     DataType dtype;
@@ -41,10 +45,11 @@ void add_parameter(char *id, DataType type);
 
 // Define types for tokens
 %type <fval> FLOAT_LITERAL
-%type <ival> NUMBER
-%type <sval> ID
+%type <ival> NUMBER BOOL_LITERAL
+%type <sval> ID STRING_LITERAL
 %type <dtype> type
-%type <dtype> expression term factor rel_expression arith_expression logic_expression optional_expression function_call
+%type <cval> CHAR_LITERAL
+%type <dtype> expression term factor rel_expression arith_expression logic_expression optional_expression function_call bitwise_expression assignment
 
 
 %%
@@ -56,7 +61,7 @@ program:
     statements
     { 
         // Print symbol table at end of program
-        // print_symbol_table(symbol_table);
+        print_symbol_table(symbol_table);
     }
     ;
 
@@ -93,9 +98,13 @@ type: INT   { $$ = TYPE_INT; current_type = TYPE_INT; }
     | FLOAT { $$ = TYPE_FLOAT; current_type = TYPE_FLOAT; }
     | CHAR  { $$ = TYPE_CHAR; current_type = TYPE_CHAR; }
     | VOID  { $$ = TYPE_VOID; current_type = TYPE_VOID; }
+    | BOOL  { $$ = TYPE_BOOL; current_type = TYPE_BOOL; }   // Add this line
+    | STRING { $$ = TYPE_STRING; current_type = TYPE_STRING; } // Add this line
     | CONST INT   { $$ = TYPE_INT; current_type = TYPE_INT; is_constant = 1; }
     | CONST FLOAT { $$ = TYPE_FLOAT; current_type = TYPE_FLOAT; is_constant = 1; }
     | CONST CHAR  { $$ = TYPE_CHAR; current_type = TYPE_CHAR; is_constant = 1; }
+    | CONST BOOL   { $$ = TYPE_BOOL; current_type = TYPE_BOOL; is_constant = 1; }
+    | CONST STRING { $$ = TYPE_STRING; current_type = TYPE_STRING; is_constant = 1; }
     ;
 
 declaration: type ID 
@@ -111,8 +120,18 @@ declaration: type ID
            {
                mark_initialized(symbol_table, $2);
                // Type check for assignment
-               if ($1 != $5 && !($1 == TYPE_FLOAT && $5 == TYPE_INT)) {
-                   yyerror("Type mismatch in declaration");
+               if ($1 != $5) {
+                   // Allow bool to int conversion
+                   if ($1 == TYPE_INT && $5 == TYPE_BOOL) {
+                       printf("Note: Converting boolean value to integer at line %d\n", line_num);
+                   }
+                   // Allow int to float conversion
+                   else if ($1 == TYPE_FLOAT && $5 == TYPE_INT) {
+                       printf("Note: Converting integer to float at line %d\n", line_num);
+                   }
+                   else {
+                       yyerror("Type mismatch in declaration");
+                   }
                }
            }
            SEMICOLON
@@ -125,10 +144,15 @@ function_declaration:
               add_function_declaration($2, $1);
               // Enter function scope
               enter_scope(symbol_table);
+              // Reset parameter count for this function
+              current_param_count = 0;
           }
           parameter_list RPAREN LBRACE statements {
            // Add this line
            if (strcmp($2, "main") == 0) print_symbol_table(symbol_table);
+           
+           // Store the param count for this function
+           store_param_count(symbol_table, $2, current_param_count);
           } RBRACE
           {
               // Exit function scope
@@ -150,6 +174,7 @@ parameter:
           type ID
           {
               add_parameter($2, $1);
+              current_param_count++; // Increment parameter count
           }
         ;
 
@@ -172,7 +197,12 @@ case_item:
       ;
 
 function_call: 
-      ID LPAREN argument_list RPAREN
+      ID LPAREN 
+      {
+          // Reset argument count for this call
+          current_arg_count = 0;
+      }
+      argument_list RPAREN
       {
           // Check if function exists
           SymbolTableEntry *entry = lookup_symbol_all_scopes(symbol_table, $1);
@@ -184,33 +214,58 @@ function_call:
               $$ = TYPE_INT; // Default to prevent cascading errors
           } else {
               mark_used(symbol_table, $1);
+              
+              // Check argument count against parameter count
+              int expected_params = get_param_count(symbol_table, $1);
+              if (current_arg_count > expected_params) {
+                  char err_msg[100];
+                  sprintf(err_msg, "Too many arguments in call to function '%s': expected %d, got %d", 
+                          $1, expected_params, current_arg_count);
+                  yyerror(err_msg);
+              } else if (current_arg_count < expected_params) {
+                  char err_msg[100];
+                  sprintf(err_msg, "Too few arguments in call to function '%s': expected %d, got %d", 
+                          $1, expected_params, current_arg_count);
+                  yyerror(err_msg);
+              }
+              
               $$ = entry->data_type; // Set the return type
           }
       }
       ;
 
+
 assignment: ID ASSIGN expression
-          {
-              // Check if variable exists
-              check_variable_use($1);
+    {
+        check_variable_use($1);
+        DataType id_type = get_type(symbol_table, $1);
+        mark_initialized(symbol_table, $1);
 
-                // Check if it's a constant
-                SymbolTableEntry *entry = lookup_symbol_all_scopes(symbol_table, $1);
-                if (entry->is_constant) {
-                    yyerror("Cannot assign to constant variable");
-                }
-    
-
-              // Mark as initialized
-              mark_initialized(symbol_table, $1);
-              
-              // Check type compatibility
-              DataType var_type = get_type(symbol_table, $1);
-              if (var_type != $3 && !(var_type == TYPE_FLOAT && $3 == TYPE_INT)) {
-                  yyerror("Type mismatch in assignment");
-              }
-          }
-          ;
+        // Special handling for boolean assignments
+        if (id_type == TYPE_BOOL && ($3 == TYPE_INT || $3 == TYPE_FLOAT)) {
+            // Allow numeric to boolean conversion
+            printf("Note: Converting numeric type to boolean at line %d\n", line_num);
+        }
+        // Special handling for numeric conversions
+        else if ((id_type == TYPE_INT && $3 == TYPE_FLOAT) || 
+                 (id_type == TYPE_FLOAT && $3 == TYPE_INT)) {
+            printf("Note: Implicit numeric type conversion at line %d\n", line_num);
+        }
+        // Error for incompatible types
+        else if (id_type != $3) {
+            char err_msg[100];
+            sprintf(err_msg, "Type mismatch in assignment: cannot assign to variable of different type");
+            yyerror(err_msg);
+        }
+        
+        // Check if variable is constant
+        if (is_constant_var(symbol_table, $1)) {
+            yyerror("Cannot reassign a constant variable");
+        }
+        
+        $$ = id_type;
+    }
+    ;
 
 argument_list: 
           /* empty */
@@ -225,62 +280,173 @@ return_statement:
 
 arguments: 
           expression
+          {
+              current_arg_count = 1; // First argument
+          }
         | arguments COMMA expression
+          {
+              current_arg_count++; // Increment for each additional argument
+          }
         ;
 
 expression: logic_expression
           ;
-
 logic_expression: 
-          rel_expression
-        | logic_expression AND rel_expression { $$ = TYPE_INT; }
-        | logic_expression OR rel_expression  { $$ = TYPE_INT; }
-        | NOT rel_expression                  { $$ = TYPE_INT; }
+          rel_expression { $$ = $1; }
+        | logic_expression AND rel_expression 
+          { 
+              /* Type checking for logical operations - allow int/float as boolean */
+              if (($1 != TYPE_BOOL && $1 != TYPE_INT && $1 != TYPE_FLOAT) || 
+                  ($3 != TYPE_BOOL && $3 != TYPE_INT && $3 != TYPE_FLOAT)) {
+                  yyerror("Logical operations require boolean or numeric operands");
+                  $$ = TYPE_BOOL; // Assume bool to continue parsing
+              } else {
+                  $$ = TYPE_BOOL; // Result of logical operation is always boolean
+              }
+          }
+        | logic_expression OR rel_expression  
+          { 
+              /* Type checking for logical operations - allow int/float as boolean */
+              if (($1 != TYPE_BOOL && $1 != TYPE_INT && $1 != TYPE_FLOAT) || 
+                  ($3 != TYPE_BOOL && $3 != TYPE_INT && $3 != TYPE_FLOAT)) {
+                  yyerror("Logical operations require boolean or numeric operands");
+                  $$ = TYPE_BOOL; // Assume bool to continue parsing
+              } else {
+                  $$ = TYPE_BOOL; // Result of logical operation is always boolean
+              }
+          }
+        | NOT rel_expression                  
+          { 
+              /* Type checking for logical operations - allow int/float as boolean */
+              if ($2 != TYPE_BOOL && $2 != TYPE_INT && $2 != TYPE_FLOAT) {
+                  yyerror("Logical NOT requires a boolean or numeric operand");
+                  $$ = TYPE_BOOL; // Assume bool to continue parsing
+              } else {
+                  $$ = TYPE_BOOL; // Result of logical operation is always boolean
+              }
+          }
         ;
-
 rel_expression: arith_expression
-              | rel_expression GT arith_expression { $$ = $1; /* Set appropriate type */ }
-              | rel_expression LT arith_expression { $$ = $1; /* Set appropriate type */ }
-              | rel_expression GE arith_expression { $$ = $1; /* Set appropriate type */ }
-              | rel_expression LE arith_expression { $$ = $1; /* Set appropriate type */ }
+              | rel_expression EQ arith_expression { $$ = TYPE_BOOL; }
+              | rel_expression NE arith_expression { $$ = TYPE_BOOL; }
+              | rel_expression GT arith_expression { $$ = TYPE_BOOL; }
+              | rel_expression LT arith_expression { $$ = TYPE_BOOL; }
+              | rel_expression GE arith_expression { $$ = TYPE_BOOL; }
+              | rel_expression LE arith_expression { $$ = TYPE_BOOL; }
               ;
 
-arith_expression: arith_expression PLUS term
+
+arith_expression: bitwise_expression { $$ = $1; }
+                | arith_expression PLUS bitwise_expression
                 {
-                    // Add type promotion like in the term rule
-                    if ($1 == TYPE_FLOAT || $3 == TYPE_FLOAT)
+                    // Check for string concatenation or string in arithmetic
+                    if ($1 == TYPE_STRING || $3 == TYPE_STRING) {
+                        if ($1 != TYPE_STRING || $3 != TYPE_STRING) {
+                            yyerror("Cannot add string with non-string type");
+                        }
+                        $$ = TYPE_STRING;
+                    } else if ($1 == TYPE_FLOAT || $3 == TYPE_FLOAT) {
                         $$ = TYPE_FLOAT;
-                    else
+                    } else {
                         $$ = TYPE_INT;
+                    }
                 }
-                | arith_expression MINUS term
+                | arith_expression MINUS bitwise_expression
                 {
-                    // Add type promotion like in the term rule
-                    if ($1 == TYPE_FLOAT || $3 == TYPE_FLOAT)
+                    // Check for invalid types in subtraction
+                    if ($1 == TYPE_STRING || $3 == TYPE_STRING) {
+                        yyerror("Cannot use string type in subtraction");
+                        $$ = ($1 == TYPE_FLOAT || $3 == TYPE_FLOAT) ? TYPE_FLOAT : TYPE_INT;
+                    } else if ($1 == TYPE_FLOAT || $3 == TYPE_FLOAT) {
                         $$ = TYPE_FLOAT;
-                    else
+                    } else {
                         $$ = TYPE_INT;
+                    }
                 }
-                | term { $$ = $1; }
                 ;
 
-term: term MULTIPLY factor
+bitwise_expression: 
+                term
+                | bitwise_expression BITWISE_OR term 
+                { 
+                    /* Only allow bitwise ops on integers */
+                    if ($1 != TYPE_INT || $3 != TYPE_INT) {
+                        yyerror("Bitwise operations require integer operands");
+                    }
+                    $$ = TYPE_INT; 
+                }
+                | bitwise_expression BITWISE_AND term 
+                { 
+                    if ($1 != TYPE_INT || $3 != TYPE_INT) {
+                        yyerror("Bitwise operations require integer operands");
+                    }
+                    $$ = TYPE_INT; 
+                }
+                | bitwise_expression LSHIFT term 
+                { 
+                    if ($1 != TYPE_INT || $3 != TYPE_INT) {
+                        yyerror("Shift operations require integer operands");
+                    }
+                    $$ = TYPE_INT; 
+                }
+                | bitwise_expression RSHIFT term 
+                { 
+                    if ($1 != TYPE_INT || $3 != TYPE_INT) {
+                        yyerror("Shift operations require integer operands");
+                    }
+                    $$ = TYPE_INT; 
+                }
+                ;
+term: factor { $$ = $1; }
+    | term MULTIPLY factor
     { 
-        if ($1 == TYPE_FLOAT || $3 == TYPE_FLOAT)
+        if ($1 == TYPE_STRING || $3 == TYPE_STRING) {
+            yyerror("Cannot use string type in multiplication");
+            $$ = ($1 == TYPE_FLOAT || $3 == TYPE_FLOAT) ? TYPE_FLOAT : TYPE_INT;
+        } else if ($1 == TYPE_FLOAT || $3 == TYPE_FLOAT) {
             $$ = TYPE_FLOAT;
-        else
+        } else {
             $$ = TYPE_INT;
+        }
     }
     | term DIVIDE factor
     { 
-        if ($1 == TYPE_FLOAT || $3 == TYPE_FLOAT)
+        if ($1 == TYPE_STRING || $3 == TYPE_STRING) {
+            yyerror("Cannot use string type in division");
+            $$ = ($1 == TYPE_FLOAT || $3 == TYPE_FLOAT) ? TYPE_FLOAT : TYPE_INT;
+        } else if ($1 == TYPE_FLOAT || $3 == TYPE_FLOAT) {
             $$ = TYPE_FLOAT;
-        else
+        } else {
             $$ = TYPE_INT;
+        }
     }
-    | factor { $$ = $1; }
+    | term MODULO factor
+    {
+        /* Modulo requires integer operands */
+        if ($1 == TYPE_STRING || $3 == TYPE_STRING) {
+            yyerror("Cannot use string type in modulo operation");
+            $$ = TYPE_INT;
+        } else if ($1 != TYPE_INT || $3 != TYPE_INT) {
+            yyerror("Modulo operation requires integer operands");
+            $$ = TYPE_INT;
+        } else {
+            $$ = TYPE_INT;
+        }
+    }
+    | term POWER factor
+    {
+        /* Add this rule for power operation */
+        if ($1 == TYPE_STRING || $3 == TYPE_STRING) {
+            yyerror("Cannot use string type in power operation");
+            $$ = ($1 == TYPE_FLOAT || $3 == TYPE_FLOAT) ? TYPE_FLOAT : TYPE_INT;
+        } else if ($1 == TYPE_FLOAT || $3 == TYPE_FLOAT) {
+            $$ = TYPE_FLOAT;
+        } else {
+            $$ = TYPE_INT;
+        }
+    }
+    /* Add similar type checking for other operations */
     ;
-
 factor: ID
       { 
           check_variable_use($1);
@@ -289,10 +455,13 @@ factor: ID
       }
       | NUMBER { $$ = TYPE_INT; }
       | FLOAT_LITERAL { $$ = TYPE_FLOAT; }
-      | function_call { $$ = $1; } // Add this line!
+      | CHAR_LITERAL { $$ = TYPE_CHAR; }
+      | STRING_LITERAL { $$ = TYPE_STRING; }
+      | BOOL_LITERAL { $$ = TYPE_BOOL; }
+      | MINUS factor { $$ = $2; } /* Handle unary minus */
+      | function_call { $$ = $1; }
       | LPAREN expression RPAREN { $$ = $2; }
       ;
-
 if_statement: IF LPAREN expression RPAREN LBRACE 
             { enter_scope(symbol_table); }
             statements RBRACE
@@ -305,6 +474,7 @@ optional_else: /* empty */
                { enter_scope(symbol_table); }
                statements RBRACE
                { exit_scope(symbol_table); }
+               | ELSE if_statement
              ;
 
 loop_statement: WHILE LPAREN expression RPAREN LBRACE 
@@ -376,9 +546,15 @@ void check_variable_use(char *id) {
         char error_msg[100];
         sprintf(error_msg, "Undeclared variable '%s'", id);
         yyerror(error_msg);
+        return;
     }
     
-    if (!entry->initialized) {
+    // Mark as used
+    mark_used(symbol_table, id);
+    
+    // Only check initialization for regular variables (not parameters or functions)
+    if (!entry->initialized && entry->symbol_type == SYM_VARIABLE) {
+        // This is when a variable is used in an expression but hasn't been initialized
         char warning[100];
         sprintf(warning, "Warning: Variable '%s' used before initialization", id);
         fprintf(stderr, "%s\n", warning);
