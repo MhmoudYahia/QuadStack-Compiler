@@ -76,30 +76,41 @@ extern int yydebug;
     LBRACE = 277,                  /* LBRACE  */
     RBRACE = 278,                  /* RBRACE  */
     SEMICOLON = 279,               /* SEMICOLON  */
-    COMMA = 280,                   /* COMMA  */
-    ID = 281,                      /* ID  */
-    NUMBER = 282,                  /* NUMBER  */
-    SWITCH = 283,                  /* SWITCH  */
-    CASE = 284,                    /* CASE  */
-    DEFAULT = 285,                 /* DEFAULT  */
-    EQ = 286,                      /* EQ  */
-    LT = 287,                      /* LT  */
-    GT = 288,                      /* GT  */
-    LE = 289,                      /* LE  */
-    GE = 290,                      /* GE  */
-    NE = 291,                      /* NE  */
-    CONST = 292,                   /* CONST  */
-    AND = 293,                     /* AND  */
-    OR = 294,                      /* OR  */
-    NOT = 295,                     /* NOT  */
-    COLON = 296,                   /* COLON  */
-    LBRACKET = 297,                /* LBRACKET  */
-    RBRACKET = 298,                /* RBRACKET  */
-    ARROW = 299,                   /* ARROW  */
-    INC = 300,                     /* INC  */
-    DEC = 301,                     /* DEC  */
-    TERNARY = 302,                 /* TERNARY  */
-    FLOAT_LITERAL = 303            /* FLOAT_LITERAL  */
+    BOOL = 280,                    /* BOOL  */
+    STRING = 281,                  /* STRING  */
+    BOOL_LITERAL = 282,            /* BOOL_LITERAL  */
+    COMMA = 283,                   /* COMMA  */
+    ID = 284,                      /* ID  */
+    NUMBER = 285,                  /* NUMBER  */
+    SWITCH = 286,                  /* SWITCH  */
+    CASE = 287,                    /* CASE  */
+    DEFAULT = 288,                 /* DEFAULT  */
+    EQ = 289,                      /* EQ  */
+    LT = 290,                      /* LT  */
+    GT = 291,                      /* GT  */
+    LE = 292,                      /* LE  */
+    GE = 293,                      /* GE  */
+    NE = 294,                      /* NE  */
+    CONST = 295,                   /* CONST  */
+    AND = 296,                     /* AND  */
+    OR = 297,                      /* OR  */
+    NOT = 298,                     /* NOT  */
+    COLON = 299,                   /* COLON  */
+    LBRACKET = 300,                /* LBRACKET  */
+    RBRACKET = 301,                /* RBRACKET  */
+    ARROW = 302,                   /* ARROW  */
+    INC = 303,                     /* INC  */
+    DEC = 304,                     /* DEC  */
+    TERNARY = 305,                 /* TERNARY  */
+    FLOAT_LITERAL = 306,           /* FLOAT_LITERAL  */
+    CHAR_LITERAL = 307,            /* CHAR_LITERAL  */
+    STRING_LITERAL = 308,          /* STRING_LITERAL  */
+    MODULO = 309,                  /* MODULO  */
+    POWER = 310,                   /* POWER  */
+    LSHIFT = 311,                  /* LSHIFT  */
+    RSHIFT = 312,                  /* RSHIFT  */
+    BITWISE_OR = 313,              /* BITWISE_OR  */
+    BITWISE_AND = 314              /* BITWISE_AND  */
   };
   typedef enum yytokentype yytoken_kind_t;
 #endif
@@ -108,15 +119,16 @@ extern int yydebug;
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 34 "src/parser.y"
+#line 37 "src/parser.y"
 
     int ival;
     float fval;
+    char cval;
     char *sval;
     struct symbol_table_entry *symtab_item;
     DataType dtype;
 
-#line 120 "src/y.tab.h"
+#line 132 "src/y.tab.h"
 
 };
 typedef union YYSTYPE YYSTYPE;
