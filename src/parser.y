@@ -142,6 +142,11 @@ declaration: type ID
                }
            }
            SEMICOLON
+           | type ID LBRACKET NUMBER RBRACKET  // Add this rule for array declarations
+           {
+               add_array_declaration($2, $1, $4);
+           }
+           SEMICOLON
            ;
 
 function_declaration: 
@@ -159,14 +164,14 @@ function_declaration:
               // Reset parameter count for this function
               current_param_count = 0;
           }
-          parameter_list RPAREN LBRACE statements 
+          parameter_list RPAREN 
           {
-            // Add this line
-            if (strcmp($2, "main") == 0) print_symbol_table(symbol_table);
-            
-            // Store the param count for this function
-            store_param_count(symbol_table, $2, current_param_count);
-            
+              // Store the param count for this function right after parsing parameters
+              // This ensures it's set before any recursive calls in the function body
+              store_param_count(symbol_table, $2, current_param_count);
+          }
+          LBRACE statements 
+          { 
             // Check if non-void function is missing a return statement
             if (current_function_type != TYPE_VOID && !has_return_statement) {
                 char err_msg[100];
@@ -306,6 +311,37 @@ assignment: ID ASSIGN expression
         }
         
         $$ = id_type;
+    }
+    | ID LBRACKET expression RBRACKET ASSIGN expression
+    {
+        check_variable_use($1);
+        SymbolTableEntry *entry = lookup_symbol_all_scopes(symbol_table, $1);
+        
+        // Check if ID is an array
+        if (!entry->is_array) {
+            char error_msg[100];
+            sprintf(error_msg, "Variable '%s' is not an array", $1);
+            yyerror(error_msg);
+        }
+        
+        // Check if index is an integer
+        if ($3 != TYPE_INT) {
+            yyerror("Array index must be an integer");
+        }
+        
+        // Check if assignment types match
+        if (entry->data_type != $6) {
+            char err_msg[100];
+            sprintf(err_msg, "Type mismatch in array element assignment");
+            yyerror(err_msg);
+        }
+        
+        // Check if array is constant
+        if (entry->is_constant) {
+            yyerror("Cannot modify elements of a constant array");
+        }
+        
+        $$ = entry->data_type;
     }
     ;
 
@@ -531,6 +567,23 @@ factor: ID
           mark_used(symbol_table, $1);
           $$ = get_type(symbol_table, $1);
       }
+      | ID LBRACKET expression RBRACKET
+      {
+          // Check if ID is an array
+          check_variable_use($1);
+          mark_used(symbol_table, $1);
+          SymbolTableEntry *entry = lookup_symbol_all_scopes(symbol_table, $1);
+          if (!entry->is_array) {
+              char error_msg[100];
+              sprintf(error_msg, "Variable '%s' is not an array", $1);
+              yyerror(error_msg);
+          }
+          // Check if index is an integer
+          if ($3 != TYPE_INT) {
+              yyerror("Array index must be an integer");
+          }
+          $$ = entry->data_type;
+      }
       | NUMBER { $$ = TYPE_INT; }
       | FLOAT_LITERAL { $$ = TYPE_FLOAT; }
       | CHAR_LITERAL { $$ = TYPE_CHAR; }
@@ -540,6 +593,7 @@ factor: ID
       | function_call { $$ = $1; }
       | LPAREN expression RPAREN { $$ = $2; }
       ;
+
 if_statement: IF LPAREN expression RPAREN LBRACE 
             { enter_scope(symbol_table); }
             statements RBRACE
@@ -667,10 +721,8 @@ void yyerror(const char *s) {
 DataType get_param_type_by_index(const char *function_name, int index) {
     // This needs to traverse function parameters in the symbol table
     // For now, since our test case is simple, we can hardcode for 'sum'
-    if (strcmp(function_name, "sum") == 0) {
-        return TYPE_INT; // Both parameters of sum are int
-    }
-    return TYPE_INT; // Default for other functions
+    return get_param_type(symbol_table, function_name, index);
+
 }
 
 const char* data_type_to_string(DataType type) {
@@ -683,4 +735,23 @@ const char* data_type_to_string(DataType type) {
         case TYPE_STRING: return "string";
         default:          return "unknown";
     }
+}
+
+void add_array_declaration(char *id, DataType type, int size) {
+    check_variable_declaration(id);
+    if (size <= 0) {
+        char error_msg[100];
+        sprintf(error_msg, "Array size must be positive: %s[%d]", id, size);
+        yyerror(error_msg);
+        return;
+    }
+    
+    SymbolTableEntry* entry = insert_symbol(symbol_table, id, SYM_VARIABLE, type);
+    if (entry != NULL) {
+        entry->is_array = 1;
+        entry->array_size = size;
+        if (is_constant)
+            entry->is_constant = 1;
+    }
+    is_constant = 0;  // Reset flag
 }
