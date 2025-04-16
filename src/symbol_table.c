@@ -12,7 +12,6 @@ SymbolTable* create_symbol_table() {
     return table;
 }
 
-// Add this function to check if a variable is constant
 int is_constant_var(SymbolTable *table, char *name) {
     SymbolTableEntry *entry = lookup_symbol_all_scopes(table, name);
     if (entry) {
@@ -32,7 +31,7 @@ int get_param_count(SymbolTable *table, const char *function_name) {
     if (entry != NULL && entry->symbol_type == SYM_FUNCTION) {
         return entry->param_count;
     }
-    return 0; // Default if function not found
+    return 0;
 }
 SymbolTableEntry* lookup_symbol(SymbolTable *table, const char *name, int scope) {
     SymbolTableEntry *current = table->head;
@@ -47,9 +46,7 @@ SymbolTableEntry* lookup_symbol(SymbolTable *table, const char *name, int scope)
     return NULL;
 }
 
-// Look up symbol in current or any outer scope
 SymbolTableEntry* lookup_symbol_all_scopes(SymbolTable *table, const char *name) {
-    // Start from current scope and work outward
     for (int scope = table->current_scope; scope >= 0; scope--) {
         SymbolTableEntry *entry = lookup_symbol(table, name, scope);
         if (entry != NULL) {
@@ -60,7 +57,6 @@ SymbolTableEntry* lookup_symbol_all_scopes(SymbolTable *table, const char *name)
 }
 
 SymbolTableEntry* insert_symbol(SymbolTable *table, const char *name, SymbolType sym_type, DataType data_type) {
-    // Check if symbol already exists in current scope
     SymbolTableEntry *existing = lookup_symbol(table, name, table->current_scope);
     if (existing != NULL) {
         fprintf(stderr, "Error: Symbol '%s' already defined in current scope\n", name);
@@ -78,11 +74,10 @@ SymbolTableEntry* insert_symbol(SymbolTable *table, const char *name, SymbolType
     entry->data_type = data_type;
     entry->initialized = 0;
     entry->used = 0;
-    entry->is_constant = 0;  // Initialize to 0 by default
+    entry->is_constant = 0;  
     entry->scope_level = table->current_scope;
-    entry->is_array = 0;      // Initialize array flag
-    entry->array_size = 0;    // Initialize array size to 0 by default
-    // Insert at the beginning of the list
+    entry->is_array = 0;      
+    entry->array_size = 0;    
     entry->next = table->head;
     table->head = entry;
 
@@ -108,7 +103,6 @@ DataType get_type(SymbolTable *table, const char *name) {
     if (entry != NULL) {
         return entry->data_type;
     }
-    // Default to int if not found (should not happen with proper error checking)
     return TYPE_INT;
 }
 
@@ -117,7 +111,7 @@ int is_initialized(SymbolTable *table, const char *name) {
     if (entry != NULL) {
         return entry->initialized;
     }
-    return 0; // Not found or not initialized
+    return 0; 
 }
 
 void enter_scope(SymbolTable *table) {
@@ -125,7 +119,6 @@ void enter_scope(SymbolTable *table) {
 }
 
 void exit_scope(SymbolTable *table) {
-    // First check for unused variables in the current scope
     SymbolTableEntry *current = table->head;
     
     while (current != NULL) {
@@ -137,7 +130,6 @@ void exit_scope(SymbolTable *table) {
         current = current->next;
     }
 
-    // Now remove all symbols from the current scope
     current = table->head;
     SymbolTableEntry *prev = NULL;
     
@@ -193,21 +185,18 @@ void print_symbol_table(SymbolTable *table) {
             default: data_type_str = "unknown";
         }
         
-        // Print the actual entry data
         printf("%-20s %-12s %-8s %-12d %-8s %-6s %-6s ", 
                current->name, sym_type_str, data_type_str, current->scope_level,
                current->is_constant ? "Yes" : "No",
                current->initialized ? "Yes" : "No", 
                current->used ? "Yes" : "No");
         
-        // Print param count for functions or array info
         if (current->symbol_type == SYM_FUNCTION) {
             printf("%-6d ", current->param_count);
         } else {
             printf("-      ");
         }
         
-        // Print array info
         if (current->is_array) {
             printf("[%d]\n", current->array_size);
         } else {
@@ -220,13 +209,11 @@ void print_symbol_table(SymbolTable *table) {
     printf("===== End of Symbol Table =====\n\n");
 }
 
-// Check if a variable exists
 int variable_exists(SymbolTable *table, const char *name) {
     return lookup_symbol_all_scopes(table, name) != NULL;
 }
 
 DataType get_param_type(SymbolTable *table, const char *function_name, int param_index) {
-    // Find the function symbol first
     SymbolTableEntry *func_entry = NULL;
     SymbolTableEntry *current = table->head;
     int func_scope = 0;
