@@ -110,7 +110,8 @@ extern int yydebug;
     LSHIFT = 311,                  /* LSHIFT  */
     RSHIFT = 312,                  /* RSHIFT  */
     BITWISE_OR = 313,              /* BITWISE_OR  */
-    BITWISE_AND = 314              /* BITWISE_AND  */
+    BITWISE_AND = 314,             /* BITWISE_AND  */
+    CONTINUE = 315                 /* CONTINUE  */
   };
   typedef enum yytokentype yytoken_kind_t;
 #endif
@@ -119,7 +120,7 @@ extern int yydebug;
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 44 "src/parser.y"
+#line 39 "src/parser.y"
 
     int ival;
     float fval;
@@ -128,7 +129,7 @@ union YYSTYPE
     struct symbol_table_entry *symtab_item;
     DataType dtype;
 
-#line 132 "src/y.tab.h"
+#line 133 "src/y.tab.h"
 
 };
 typedef union YYSTYPE YYSTYPE;

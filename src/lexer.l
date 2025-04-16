@@ -30,6 +30,7 @@ STRING_LITERAL \"[^\"]*\"
 "switch"    return SWITCH;
 "case"      return CASE;
 "break"     return BREAK;
+"continue"  return CONTINUE;
 "default"   return DEFAULT;
 "int"       return INT;
 "bool"      return BOOL;

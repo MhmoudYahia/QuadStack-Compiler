@@ -7,9 +7,10 @@ extern int yylex();
 extern int line_num;
 void yyerror(const char *s);
 DataType current_arg_types[100]; 
-
+int in_loop = 0; 
 int current_param_count = 0; 
 int current_arg_count = 0; 
+int in_switch = 0;  
 
 int line_num = 1;
 
@@ -33,7 +34,7 @@ int has_return_statement = 0;
 
 %token IF ELSE WHILE REPEAT UNTIL FOR BREAK INT FLOAT CHAR VOID RETURN
 %token PLUS MINUS MULTIPLY DIVIDE ASSIGN LPAREN RPAREN LBRACE RBRACE SEMICOLON BOOL STRING BOOL_LITERAL
-%token COMMA ID NUMBER SWITCH CASE DEFAULT EQ LT GT LE GE NE CONST AND OR NOT COLON LBRACKET RBRACKET ARROW INC DEC TERNARY FLOAT_LITERAL CHAR_LITERAL STRING_LITERAL  MODULO POWER LSHIFT RSHIFT BITWISE_OR BITWISE_AND
+%token COMMA ID NUMBER SWITCH CASE DEFAULT EQ LT GT LE GE NE CONST AND OR NOT COLON LBRACKET RBRACKET ARROW INC DEC TERNARY FLOAT_LITERAL CHAR_LITERAL STRING_LITERAL  MODULO POWER LSHIFT RSHIFT BITWISE_OR BITWISE_AND CONTINUE
 
 %union {
     int ival;
@@ -77,9 +78,81 @@ statement: declaration
          | function_declaration
          | function_call SEMICOLON
          | return_statement SEMICOLON
-         | BREAK SEMICOLON
+         | break_statement
+         | continue_statement
+        | increment_statement SEMICOLON  // Add this line
          | block
          ;
+
+
+
+ increment_statement:
+         ID INC  // Post-increment: x++
+         {
+             check_variable_use($1);
+             mark_used(symbol_table, $1);
+             SymbolTableEntry *entry = lookup_symbol_all_scopes(symbol_table, $1);
+             if (entry->data_type != TYPE_INT && entry->data_type != TYPE_FLOAT) {
+                 yyerror("Increment operator can only be applied to numeric types");
+             }
+             if (entry->is_constant) {
+                 yyerror("Cannot increment a constant variable");
+             }
+         }
+         | ID DEC  // Post-decrement: x--
+         {
+             check_variable_use($1);
+             mark_used(symbol_table, $1);
+             SymbolTableEntry *entry = lookup_symbol_all_scopes(symbol_table, $1);
+             if (entry->data_type != TYPE_INT && entry->data_type != TYPE_FLOAT) {
+                 yyerror("Decrement operator can only be applied to numeric types");
+             }
+             if (entry->is_constant) {
+                 yyerror("Cannot decrement a constant variable");
+             }
+         }
+         | INC ID  // Pre-increment: ++x
+         {
+             check_variable_use($2);
+             mark_used(symbol_table, $2);
+             SymbolTableEntry *entry = lookup_symbol_all_scopes(symbol_table, $2);
+             if (entry->data_type != TYPE_INT && entry->data_type != TYPE_FLOAT) {
+                 yyerror("Increment operator can only be applied to numeric types");
+             }
+             if (entry->is_constant) {
+                 yyerror("Cannot increment a constant variable");
+             }
+         }
+         | DEC ID  // Pre-decrement: --x
+         {
+             check_variable_use($2);
+             mark_used(symbol_table, $2);
+             SymbolTableEntry *entry = lookup_symbol_all_scopes(symbol_table, $2);
+             if (entry->data_type != TYPE_INT && entry->data_type != TYPE_FLOAT) {
+                 yyerror("Decrement operator can only be applied to numeric types");
+             }
+             if (entry->is_constant) {
+                 yyerror("Cannot decrement a constant variable");
+             }
+         }
+         ;        
+continue_statement: 
+        CONTINUE SEMICOLON
+        {
+            if (!in_loop) {
+                yyerror("Continue statement used outside of loop");
+            }
+        }
+        ;
+
+break_statement: 
+        BREAK SEMICOLON
+        {
+            if (!in_loop && !in_switch) {
+                yyerror("Break statement used outside of loop or switch");
+            }
+        }
+        ;
 
 block: LBRACE 
      { 
@@ -186,15 +259,19 @@ parameter:
               current_param_count++; 
           }
         ;
-
 switch_statement: 
         SWITCH LPAREN expression RPAREN LBRACE
-        { enter_scope(symbol_table); }
+        { 
+            enter_scope(symbol_table);
+            in_switch++; // Enter switch
+        }
         case_list 
         RBRACE
-        { exit_scope(symbol_table); }
+        { 
+            exit_scope(symbol_table);
+            in_switch--; // Exit switch
+        }
         ;
-
 case_list: 
         case_item
       | case_list case_item
@@ -558,21 +635,38 @@ optional_else:
                | ELSE if_statement
              ;
 
-loop_statement: WHILE LPAREN expression RPAREN LBRACE 
+loop_statement: WHILE LPAREN
+              { in_loop++; }  // Enter loop
+              expression RPAREN LBRACE 
               { enter_scope(symbol_table); }
               statements RBRACE
-              { exit_scope(symbol_table); }
-              | REPEAT LBRACE 
+              { 
+                  exit_scope(symbol_table);
+                  in_loop--;  // Exit loop
+              }
+              | REPEAT 
+              { in_loop++; }  // Enter loop
+              LBRACE 
               { enter_scope(symbol_table); }
               statements RBRACE UNTIL LPAREN expression RPAREN SEMICOLON
-              { exit_scope(symbol_table); }
-               | FOR LPAREN 
-                { enter_scope(symbol_table); } 
+              { 
+                  exit_scope(symbol_table);
+                  in_loop--;  // Exit loop
+              }
+              | FOR LPAREN 
+                { 
+                    enter_scope(symbol_table);
+                    in_loop++;  // Enter loop
+                }
                 for_init SEMICOLON 
                 optional_expression SEMICOLON 
                 optional_assignment RPAREN LBRACE 
                 statements RBRACE
-                { exit_scope(symbol_table); }
+                { 
+                    exit_scope(symbol_table);
+                    in_loop--;  // Exit loop
+                }
+              ;
 
 for_declaration: type ID 
                {
