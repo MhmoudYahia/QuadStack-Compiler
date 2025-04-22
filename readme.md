@@ -1,4 +1,5 @@
-# Mini-Compiler
+# QuadStack-Compiler
+
 
 A sophisticated compiler implementation for a custom programming language that performs complete lexical analysis, syntax parsing, semantic analysis, and intermediate code generation via quadruples.
 
@@ -27,7 +28,7 @@ A sophisticated compiler implementation for a custom programming language that p
 
 ## Project Overview
 
-Mini-Compiler is a complete compiler implementation that transforms a high-level programming language into an intermediate representation using quadruples. The compilation process follows the standard multi-phase design pattern:
+QuadStack-Compiler is a complete compiler implementation that transforms a high-level programming language into an intermediate representation using quadruples. The compilation process follows the standard multi-phase design pattern:
 
 1. **Lexical Analysis**: Tokenizes the source code using Flex
 2. **Syntax Parsing**: Validates grammatical structure using Bison/YACC
