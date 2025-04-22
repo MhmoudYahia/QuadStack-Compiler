@@ -120,7 +120,7 @@ extern int yydebug;
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 39 "src/parser.y"
+#line 42 "src/parser.y"
 
     int ival;
     float fval;

@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "./symbol_table.h"
+#include "./quadruples.h"
 
 extern int yylex();
 extern int line_num;
@@ -29,7 +30,9 @@ DataType get_param_type_by_index(const char *function_name, int index);
 const char* data_type_to_string(DataType type);
 DataType current_function_type = TYPE_VOID; 
 char* current_function_name = NULL;       
-int has_return_statement = 0;      
+int has_return_statement = 0;     
+
+char value_buffer[100];
 %}
 
 %token IF ELSE WHILE REPEAT UNTIL FOR BREAK INT FLOAT CHAR VOID RETURN
@@ -80,14 +83,14 @@ statement: declaration
          | return_statement SEMICOLON
          | break_statement
          | continue_statement
-        | increment_statement SEMICOLON  // Add this line
+         | increment_statement SEMICOLON  
          | block
          ;
 
 
 
  increment_statement:
-         ID INC  // Post-increment: x++
+         ID INC  
          {
              check_variable_use($1);
              mark_used(symbol_table, $1);
@@ -190,6 +193,7 @@ declaration: type ID
            ASSIGN expression
            {
                mark_initialized(symbol_table, $2);
+               emit_pop($2);
                if ($1 != $5) {
                    if ($1 == TYPE_INT && $5 == TYPE_BOOL) {
                        printf("Note: Converting boolean value to integer at line %d\n", line_num);
@@ -340,6 +344,8 @@ assignment: ID ASSIGN expression
         DataType id_type = get_type(symbol_table, $1);
         mark_initialized(symbol_table, $1);
 
+        emit_pop($1);
+
         if (id_type == TYPE_BOOL && ($3 == TYPE_INT || $3 == TYPE_FLOAT)) {
             printf("Note: Converting numeric type to boolean at line %d\n", line_num);
         }
@@ -487,6 +493,8 @@ rel_expression: arith_expression
 arith_expression: bitwise_expression { $$ = $1; }
                 | arith_expression PLUS bitwise_expression
                 {
+                    emit(OP_ADD, NULL, NULL, NULL);
+
                     if ($1 == TYPE_STRING || $3 == TYPE_STRING) {
                         if ($1 != TYPE_STRING || $3 != TYPE_STRING) {
                             yyerror("Cannot add string with non-string type");
@@ -500,6 +508,8 @@ arith_expression: bitwise_expression { $$ = $1; }
                 }
                 | arith_expression MINUS bitwise_expression
                 {
+                    emit(OP_SUB, NULL, NULL, NULL);
+
                     if ($1 == TYPE_STRING || $3 == TYPE_STRING) {
                         yyerror("Cannot use string type in subtraction");
                         $$ = ($1 == TYPE_FLOAT || $3 == TYPE_FLOAT) ? TYPE_FLOAT : TYPE_INT;
@@ -593,6 +603,7 @@ factor: ID
       { 
           check_variable_use($1);
           mark_used(symbol_table, $1);
+          emit_push($1);
           $$ = get_type(symbol_table, $1);
       }
       | ID LBRACKET expression RBRACKET
@@ -610,21 +621,57 @@ factor: ID
           }
           $$ = entry->data_type;
       }
-      | NUMBER { $$ = TYPE_INT; }
-      | FLOAT_LITERAL { $$ = TYPE_FLOAT; }
+      | NUMBER { 
+          sprintf(value_buffer, "%d", $1);
+          emit_push(value_buffer);
+          $$ = TYPE_INT; 
+      }
+      | FLOAT_LITERAL  { 
+          sprintf(value_buffer, "%f", $1);
+          emit_push(value_buffer);
+          $$ = TYPE_FLOAT; 
+      }
       | CHAR_LITERAL { $$ = TYPE_CHAR; }
-      | STRING_LITERAL { $$ = TYPE_STRING; }
-      | BOOL_LITERAL { $$ = TYPE_BOOL; }
-      | MINUS factor { $$ = $2; } 
+      | STRING_LITERAL  { 
+          emit_push($1);
+          $$ = TYPE_STRING; 
+      }
+      | BOOL_LITERAL  { 
+          sprintf(value_buffer, "%d", $1);
+          emit_push(value_buffer);
+          $$ = TYPE_BOOL; 
+      }
+      | MINUS factor   { 
+          emit(OP_NEG, NULL, NULL, NULL);
+          $$ = $2; 
+      }
       | function_call { $$ = $1; }
       | LPAREN expression RPAREN { $$ = $2; }
       ;
 
-if_statement: IF LPAREN expression RPAREN LBRACE 
+if_statement: IF LPAREN expression RPAREN 
+            {
+                char* false_label = generate_label("FalseLabel");
+                emit_jf(false_label);
+                $<sval>$ = false_label; // Save for later use
+            }
+            LBRACE 
             { enter_scope(symbol_table); }
             statements RBRACE
-            { exit_scope(symbol_table); }
+            { 
+                exit_scope(symbol_table);
+                if_counter++;
+            }
+            {
+                char* end_label = generate_label("EndLoop");
+                emit_jmp(end_label);
+                emit_label($<sval>5); // Use saved false_label
+                $<sval>$ = end_label; // Save end_label for optional_else
+            }
             optional_else
+            { 
+                emit_label($<sval>10); // Use saved end_label 
+            }
             ;
 
 optional_else:
@@ -635,14 +682,25 @@ optional_else:
                | ELSE if_statement
              ;
 
-loop_statement: WHILE LPAREN
+loop_statement: WHILE {
+                  char* start_label = generate_label("StartWhile");
+                  emit_label(start_label);
+                  $<sval>$ = start_label; // Save start label
+              } LPAREN
               { in_loop++; }  // Enter loop
-              expression RPAREN LBRACE 
+              expression RPAREN {
+                  char* false_label = generate_label("FalseLabel");
+                  emit_jf(false_label);
+                  $<sval>$ = false_label; // Save false label
+              } LBRACE 
               { enter_scope(symbol_table); }
               statements RBRACE
               { 
                   exit_scope(symbol_table);
                   in_loop--;  // Exit loop
+                  emit_jmp($<sval>1); // Jump back to start
+                  emit_label($<sval>6); // Place false label
+                  while_counter++;
               }
               | REPEAT 
               { in_loop++; }  // Enter loop
