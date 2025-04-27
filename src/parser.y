@@ -452,6 +452,8 @@ logic_expression:
           rel_expression { $$ = $1; }
         | logic_expression AND rel_expression 
           { 
+               emit(OP_LOGICAL_AND, NULL, NULL, NULL);  
+
               if (($1 != TYPE_BOOL && $1 != TYPE_INT && $1 != TYPE_FLOAT) || 
                   ($3 != TYPE_BOOL && $3 != TYPE_INT && $3 != TYPE_FLOAT)) {
                   yyerror("Logical operations require boolean or numeric operands");
@@ -462,6 +464,8 @@ logic_expression:
           }
         | logic_expression OR rel_expression  
           { 
+                          emit(OP_LOGICAL_OR, NULL, NULL, NULL); 
+
               if (($1 != TYPE_BOOL && $1 != TYPE_INT && $1 != TYPE_FLOAT) || 
                   ($3 != TYPE_BOOL && $3 != TYPE_INT && $3 != TYPE_FLOAT)) {
                   yyerror("Logical operations require boolean or numeric operands");
@@ -472,6 +476,7 @@ logic_expression:
           }
         | NOT rel_expression                  
           { 
+            emit(OP_NOT, NULL, NULL, NULL);
               if ($2 != TYPE_BOOL && $2 != TYPE_INT && $2 != TYPE_FLOAT) {
                   yyerror("Logical NOT requires a boolean or numeric operand");
                   $$ = TYPE_BOOL; 
@@ -480,13 +485,38 @@ logic_expression:
               }
           }
         ;
+
 rel_expression: arith_expression
-              | rel_expression EQ arith_expression { $$ = TYPE_BOOL; }
-              | rel_expression NE arith_expression { $$ = TYPE_BOOL; }
-              | rel_expression GT arith_expression { $$ = TYPE_BOOL; }
-              | rel_expression LT arith_expression { $$ = TYPE_BOOL; }
-              | rel_expression GE arith_expression { $$ = TYPE_BOOL; }
-              | rel_expression LE arith_expression { $$ = TYPE_BOOL; }
+              | rel_expression EQ arith_expression 
+              { 
+                  emit(OP_EQ, NULL, NULL, NULL);  
+                  $$ = TYPE_BOOL; 
+              }
+              | rel_expression NE arith_expression 
+              { 
+                  emit(OP_NE, NULL, NULL, NULL);  
+                  $$ = TYPE_BOOL; 
+              }
+              | rel_expression GT arith_expression 
+              { 
+                  emit(OP_GT, NULL, NULL, NULL); 
+                  $$ = TYPE_BOOL; 
+              }
+              | rel_expression LT arith_expression 
+              { 
+                  emit(OP_LT, NULL, NULL, NULL); 
+                  $$ = TYPE_BOOL; 
+              }
+              | rel_expression GE arith_expression 
+              { 
+                  emit(OP_GE, NULL, NULL, NULL);  
+                  $$ = TYPE_BOOL; 
+              }
+              | rel_expression LE arith_expression 
+              { 
+                  emit(OP_LE, NULL, NULL, NULL); 
+                  $$ = TYPE_BOOL; 
+              }
               ;
 
 
@@ -525,6 +555,7 @@ bitwise_expression:
                 term
                 | bitwise_expression BITWISE_OR term 
                 { 
+                     emit(OP_BITWISE_OR, NULL, NULL, NULL);
                     if ($1 != TYPE_INT || $3 != TYPE_INT) {
                         yyerror("Bitwise operations require integer operands");
                     }
@@ -532,6 +563,7 @@ bitwise_expression:
                 }
                 | bitwise_expression BITWISE_AND term 
                 { 
+                       emit(OP_BITWISE_AND, NULL, NULL, NULL); 
                     if ($1 != TYPE_INT || $3 != TYPE_INT) {
                         yyerror("Bitwise operations require integer operands");
                     }
@@ -539,6 +571,7 @@ bitwise_expression:
                 }
                 | bitwise_expression LSHIFT term 
                 { 
+                    emit(OP_LSHIFT, NULL, NULL, NULL);
                     if ($1 != TYPE_INT || $3 != TYPE_INT) {
                         yyerror("Shift operations require integer operands");
                     }
@@ -546,6 +579,7 @@ bitwise_expression:
                 }
                 | bitwise_expression RSHIFT term 
                 { 
+                    emit(OP_RSHIFT, NULL, NULL, NULL); 
                     if ($1 != TYPE_INT || $3 != TYPE_INT) {
                         yyerror("Shift operations require integer operands");
                     }
@@ -555,6 +589,8 @@ bitwise_expression:
 term: factor { $$ = $1; }
     | term MULTIPLY factor
     { 
+        emit(OP_MUL, NULL, NULL, NULL);  // Add this line
+
         if ($1 == TYPE_STRING || $3 == TYPE_STRING) {
             yyerror("Cannot use string type in multiplication");
             $$ = ($1 == TYPE_FLOAT || $3 == TYPE_FLOAT) ? TYPE_FLOAT : TYPE_INT;
@@ -566,6 +602,8 @@ term: factor { $$ = $1; }
     }
     | term DIVIDE factor
     { 
+                emit(OP_DIV, NULL, NULL, NULL);  // Add this line too
+
         if ($1 == TYPE_STRING || $3 == TYPE_STRING) {
             yyerror("Cannot use string type in division");
             $$ = ($1 == TYPE_FLOAT || $3 == TYPE_FLOAT) ? TYPE_FLOAT : TYPE_INT;
@@ -577,6 +615,8 @@ term: factor { $$ = $1; }
     }
     | term MODULO factor
     {
+                emit(OP_MOD, NULL, NULL, NULL);  // Add this line
+
         if ($1 == TYPE_STRING || $3 == TYPE_STRING) {
             yyerror("Cannot use string type in modulo operation");
             $$ = TYPE_INT;
@@ -589,6 +629,8 @@ term: factor { $$ = $1; }
     }
     | term POWER factor
     {
+                emit(OP_POW, NULL, NULL, NULL);  // Add this line
+
         if ($1 == TYPE_STRING || $3 == TYPE_STRING) {
             yyerror("Cannot use string type in power operation");
             $$ = ($1 == TYPE_FLOAT || $3 == TYPE_FLOAT) ? TYPE_FLOAT : TYPE_INT;
@@ -651,29 +693,39 @@ factor: ID
 
 if_statement: IF LPAREN expression RPAREN 
             {
+                // Generate labels before processing blocks
                 char* false_label = generate_label("FalseLabel");
+                char* end_label = generate_label("EndLoop");
+                
+                // Store both labels
+                $<sval>$ = false_label;
+                if_counter++;
+                
+                // If expression is false, jump to false branch
                 emit_jf(false_label);
-                $<sval>$ = false_label; // Save for later use
             }
             LBRACE 
             { enter_scope(symbol_table); }
             statements RBRACE
             { 
                 exit_scope(symbol_table);
-                if_counter++;
-            }
-            {
+                
+                // After if block, jump to end (skip else)
                 char* end_label = generate_label("EndLoop");
                 emit_jmp(end_label);
-                emit_label($<sval>5); // Use saved false_label
-                $<sval>$ = end_label; // Save end_label for optional_else
+                
+                // Place false label (beginning of else part)
+                emit_label($<sval>5);
+                
+                // Store the end label for later use
+                $<sval>$ = end_label;
             }
             optional_else
             { 
-                emit_label($<sval>10); // Use saved end_label 
+                // Place end label after entire if-else
+                emit_label($<sval>10);
             }
             ;
-
 optional_else:
              | ELSE LBRACE 
                { enter_scope(symbol_table); }

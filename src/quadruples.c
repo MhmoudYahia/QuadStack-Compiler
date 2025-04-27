@@ -74,6 +74,49 @@ void emit(OpCode op, const char* arg1, const char* arg2, const char* result) {
     }
 }
 
+char* create_if_false_label() {
+    char* label = generate_label("FalseLabel");
+    return label;
+}
+
+char* create_if_end_label() {
+    char* label = generate_label("EndLoop");
+    return label;
+}
+
+// Creates the whole if-else structure
+void emit_if_else_structure(const char* condition, const char* true_block, const char* false_block) {
+    char* false_label = create_if_false_label();
+    char* end_label = create_if_end_label();
+    
+    // Emit condition
+    emit_push(condition);
+    
+    // If condition is false, jump to false branch
+    emit_jf(false_label);
+    
+    // Emit true block code
+    emit(OP_LABEL, true_block, NULL, NULL);
+    
+    // After true block, jump to end
+    emit_jmp(end_label);
+    
+    // Emit false branch label
+    emit_label(false_label);
+    
+    // Emit false block code (if any)
+    if (false_block != NULL) {
+        emit(OP_LABEL, false_block, NULL, NULL);
+    }
+    
+    // End of if-else
+    emit_label(end_label);
+    
+    // Free memory
+    free(false_label);
+    free(end_label);
+}
+
 // Convenience functions for common operations
 void emit_push(const char* value) {
     emit(OP_PUSH, value, NULL, NULL);
@@ -134,20 +177,20 @@ void generate_quadruples_output(const char* output_file) {
             case OP_EQ:
                 fprintf(file, "\tEQ\n");
                 break;
-            case OP_NE:
-                fprintf(file, "\tNE\n");
-                break;
             case OP_LT:
                 fprintf(file, "\tLT\n");
                 break;
             case OP_GT:
                 fprintf(file, "\tGT\n");
                 break;
+                case OP_NE:
+                fprintf(file, "\tNEQ\n");  // Changed from NE to NEQ
+                break;
             case OP_LE:
-                fprintf(file, "\tLE\n");
+                fprintf(file, "\tLEQ\n");  // Changed from LE to LEQ
                 break;
             case OP_GE:
-                fprintf(file, "\tGE\n");
+                fprintf(file, "\tGEQ\n");  // Changed from GE to GEQ
                 break;
             case OP_LOGICAL_AND:
                 fprintf(file, "\tLOGICAL_AND\n");
@@ -162,10 +205,10 @@ void generate_quadruples_output(const char* output_file) {
                 fprintf(file, "\tBITWISE_OR\n");
                 break;
             case OP_LSHIFT:
-                fprintf(file, "\tLSHIFT\n");
+                fprintf(file, "\tSHL\n");
                 break;
             case OP_RSHIFT:
-                fprintf(file, "\tRSHIFT\n");
+                fprintf(file, "\tSHR\n");
                 break;
             case OP_JMP:
                 fprintf(file, "\tJMP %s\n", current->arg1);
@@ -177,7 +220,13 @@ void generate_quadruples_output(const char* output_file) {
                 fprintf(file, "%s:\n", current->arg1);
                 break;
             case OP_NOT:
-                fprintf(file, "\tNOT\n");
+                fprintf(file, "\tLOGICAL_NOT\n");
+                break;
+            case OP_POW:
+                fprintf(file, "\tPOW\n");
+                break;
+            case OP_CALL:
+                fprintf(file, "\tCALL %s\n", current->arg1);
                 break;
             default:
                 fprintf(file, "\t# Unknown operation\n");

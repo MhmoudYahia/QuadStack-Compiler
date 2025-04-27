@@ -8,6 +8,8 @@ if (a > B) {
   } else {
     c = 5;
   }
+
+  a =5;
 } else {  
   c = c / 2;
 }

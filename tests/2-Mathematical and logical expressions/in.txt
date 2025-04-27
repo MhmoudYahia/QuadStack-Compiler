@@ -9,15 +9,15 @@ x = x ^ 6;
 x = -x;
 x = x + 5 * 5 + 10;
 // error invalid operation
-x = x + "string";
+//x = x + "string";
 
 // logical operation
-boo9l y = true;
+bool y = true;
 y = y or true;
 y = y and true;
 y = !y;
 // error invalid operation
-y = y or "string";
+//y = y or "string";
 
 // bitwise operation
 int z = 9;

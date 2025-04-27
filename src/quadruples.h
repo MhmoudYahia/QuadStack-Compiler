@@ -35,7 +35,9 @@ typedef enum {
     OP_BITWISE_AND, // Bitwise AND operation
     OP_BITWISE_OR,  // Bitwise OR operation
     OP_LSHIFT,      // Left shift
-    OP_RSHIFT       // Right shift
+    OP_RSHIFT,      // Right shift
+    OP_POW,        // Power operation
+    OP_ASSIGN,     // Assignment operation
 } OpCode;
 
 // Store label counters
@@ -52,6 +54,10 @@ void emit(OpCode op, const char* arg1, const char* arg2, const char* result);
 
 // Function to create a temporary variable name
 char* new_temp();
+
+char* create_if_false_label();
+char* create_if_end_label();
+void emit_if_else_structure(const char* condition, const char* true_block, const char* false_block);
 
 // Functions to emit specific types of quadruples
 void emit_push(const char* value);

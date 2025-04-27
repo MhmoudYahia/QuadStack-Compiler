@@ -33,6 +33,7 @@ int main(int argc, char **argv)
     // Parse input
     int result = yyparse();
 
+    
     if (result == 0)
     {
         printf("Parsing completed successfully.\n");

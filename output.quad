@@ -1,81 +1,54 @@
-	PUSH 0
-	POP x
-	PUSH x
-	PUSH 6
-	ADD
-	POP x
-	PUSH x
-	PUSH 6
-	SUB
-	POP x
-	PUSH x
-	PUSH 6
-	POP x
-	PUSH x
-	PUSH 6
-	POP x
-	PUSH x
-	PUSH 6
-	POP x
-	PUSH x
-	PUSH 6
-	POP x
-	PUSH x
-	NEG
-	POP x
-	PUSH x
-	PUSH 5
-	PUSH 5
-	ADD
-	PUSH 10
-	ADD
-	POP x
-	PUSH x
-	PUSH "string"
-	ADD
-	POP x
-	PUSH 1
-	POP y
-	PUSH y
-	PUSH 1
-	POP y
-	PUSH y
-	PUSH 1
-	POP y
-	PUSH y
-	POP y
-	PUSH y
-	PUSH "string"
-	POP y
-	PUSH 9
-	POP z
-	PUSH z
 	PUSH 2
-	POP z
-	PUSH z
-	PUSH 2
-	POP z
-	PUSH z
-	PUSH 2
-	POP z
-	PUSH z
-	PUSH 2
-	POP z
-	PUSH 5
-	PUSH 10
 	POP a
-	PUSH 5
-	PUSH 10
-	POP b
-	PUSH 10
-	PUSH 4
+	PUSH 3
+	POP B
+	PUSH 3
 	POP c
-	PUSH 10
-	PUSH 4
-	POP d
-	PUSH 10
-	PUSH 4
-	POP e
-	PUSH 10
-	PUSH 4
-	POP f
+	PUSH a
+	PUSH B
+	GT
+	JF FalseLabel_0
+	PUSH a
+	PUSH 2
+	GT
+	JF FalseLabel_2
+	PUSH c
+	PUSH 2
+	MOD
+	POP c
+	JMP EndLoop_4
+FalseLabel_2:
+	PUSH 5
+	POP c
+EndLoop_4:
+	PUSH 5
+	POP a
+	JMP EndLoop_5
+FalseLabel_0:
+	PUSH c
+	PUSH 2
+	DIV
+	POP c
+EndLoop_5:
+	PUSH ""
+	POP var
+	PUSH a
+	PUSH 2
+	LT
+	JF FalseLabel_6
+	PUSH "a less than 2"
+	POP var
+	JMP EndLoop_8
+FalseLabel_6:
+	PUSH a
+	PUSH 2
+	GT
+	JF FalseLabel_9
+	PUSH "a greater than 2"
+	POP var
+	JMP EndLoop_11
+FalseLabel_9:
+	PUSH "a equal 2"
+	POP var
+EndLoop_11:
+EndLoop_8:
