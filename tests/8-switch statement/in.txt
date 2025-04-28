@@ -16,10 +16,4 @@ switch (x)
     {
         x = x / 10;
     }
-    // error default twise
-    default:
-    {
-        x = x / 10;
-    }
-
 }
