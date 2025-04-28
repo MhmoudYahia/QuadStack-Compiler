@@ -1,0 +1,55 @@
+main:
+	PUSH 2
+	POP sel
+	PUSH 0
+	POP x
+	PUSH 0
+	POP y
+	PUSH sel
+	PUSH 1
+	EQ
+	JF FalseLabel_1
+	JMP EndSwitch_0
+FalseLabel_1:
+	PUSH 2
+	EQ
+	JF FalseLabel_2
+	JMP EndSwitch_0
+	JMP EndSwitch_0
+FalseLabel_2:
+	PUSH 3
+	EQ
+	JF FalseLabel_3
+	JMP EndSwitch_0
+FalseLabel_3:
+EndSwitch_0:
+	PUSH 1
+	POP b1
+	PUSH b1
+	JF FalseLabel_4
+	PUSH 1
+	PUSH x
+	ADD
+	POP x
+	JMP EndLoop_5
+FalseLabel_4:
+	PUSH b1
+	LOGICAL_NOT
+	PUSH b1
+	LOGICAL_AND
+	JF FalseLabel_6
+	PUSH 2
+	PUSH x
+	ADD
+	POP x
+	JMP EndLoop_7
+FalseLabel_6:
+	PUSH 3
+	PUSH x
+	ADD
+	POP x
+EndLoop_7:
+EndLoop_5:
+	PUSH x
+	RET
+END main:

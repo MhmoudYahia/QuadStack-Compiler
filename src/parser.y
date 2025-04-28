@@ -160,6 +160,23 @@ break_statement:
         {
             if (!in_loop && !in_switch) {
                 yyerror("Break statement used outside of loop or switch");
+            } else if (in_switch) {
+                // Get the end label of the current switch
+                char* switch_end_label = get_latest_end_label();
+                if (switch_end_label != NULL) {
+                    emit_jmp(switch_end_label);
+                } else {
+                    printf("ERROR: Switch end label is NULL in break statement\n");
+                    emit_jmp("EndSwitch"); // Fallback
+                }
+            } else { //TODO:
+                char* loop_end_label = get_latest_end_label();
+                if (loop_end_label != NULL) {
+                    emit_jmp(loop_end_label);
+                } else {
+                    printf("ERROR: Loop end label is NULL in break statement\n");
+                    emit_jmp("EndLoop"); // Fallback
+                }
             }
         }
         ;
@@ -325,16 +342,19 @@ parameter:
               current_param_count++;
           }
         ;
+
+
 switch_statement: 
         SWITCH {
-            // We need to store a value here, before we've accumulated too many symbols
-            $<sval>1 = NULL; // Initialize to prevent garbage
-        } LPAREN expression RPAREN {
-            // Now store the end label after the expression
-            char* end_label = generate_label("EndLoop");
-            $<sval>1 = strdup(end_label); // Store in position 1 which we allocated earlier
+            // Generate the end label for the switch
+            char* end_label = generate_label("EndSwitch");
+            $<sval>1 = strdup(end_label); // Store it for later use
+            
+            // IMPORTANT: Also store it in the global variable for case items to access
+            set_latest_end_label(end_label);
+            
             in_switch++; // Enter switch
-        } LBRACE
+        } LPAREN expression RPAREN LBRACE
         { 
             enter_scope(symbol_table);
         }
@@ -348,6 +368,7 @@ switch_statement:
             
             // Free allocated memory
             free($<sval>1);
+            free_latest_end_label(); // Clean up global variable
             in_switch--; // Exit switch
         }
         ;
@@ -360,7 +381,6 @@ case_list:
 
 case_item: 
         CASE NUMBER {
-            // Put this action right after the token to avoid position problems
             // Compare switch expression with case value
             sprintf(value_buffer, "%d", $2);
             emit_push(value_buffer);
@@ -375,9 +395,16 @@ case_item:
         } COLON statements
         {
             // After case body, jump to end of switch
-            // We need to refer to the switch end label here
-            char* switch_end_label = get_latest_end_label(); // You need to implement this function
-            emit_jmp(switch_end_label);
+            char* switch_end_label = get_latest_end_label();
+            
+            // IMPORTANT: Add the end label to the JMP instruction
+            if (switch_end_label != NULL) {
+                emit_jmp(switch_end_label);
+                printf("DEBUG: Emitting jump to switch end: %s\n", switch_end_label);
+            } else {
+                printf("ERROR: Switch end label is NULL\n");
+                emit_jmp("EndSwitch"); // Fallback
+            }
             
             // Place the false label for the next case
             emit_label($<sval>2);
@@ -386,8 +413,8 @@ case_item:
         }
       | DEFAULT COLON statements
         {
-            // Default case has no condition check
-            // Just executes the statements and falls through
+            // No jump needed for default case - it's the last one
+            // Default case falls through to the end of the switch
         }
       ;
 function_call: 
