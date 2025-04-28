@@ -1,6 +1,5 @@
 # QuadStack-Compiler
 
-
 A sophisticated compiler implementation for a custom programming language that performs complete lexical analysis, syntax parsing, semantic analysis, and intermediate code generation via quadruples.
 
 ## Table of Contents
@@ -118,13 +117,13 @@ The quadruples generator (`quadruples.c/h`) produces a stack-based intermediate 
 
 - **Conditional**:
   - `if-else` statements with proper nesting
-  - `switch-case` statements with default case
+  - `switch-case` statements with default case handling
 
 - **Loops**:
-  - `while` loops
-  - `repeat-until` loops
+  - `while` loops with condition testing at start
+  - `repeat-until` loops with condition testing at end
   - `for` loops with initialization, condition, and update expressions
-  - `break` and `continue` statements with proper context validation
+  - `break` and `continue` statements with context validation
 
 ### Expressions and Operations
 
@@ -141,6 +140,7 @@ The quadruples generator (`quadruples.c/h`) produces a stack-based intermediate 
 - **Parameters**: Type-checked parameters with proper scope
 - **Return Values**: Type-checked return statements
 - **Calls**: Argument validation against parameter types and counts
+- **Quadruples Generation**: Function calls are translated to appropriate CALL/RET operations
 
 ### Arrays
 
@@ -209,10 +209,21 @@ Quadruples are four-part instructions that represent operations in a stack-based
 | `JMP Label` | Unconditional jump to label | `JMP EndLoop_1` |
 | `JF Label` | Jump to label if top of stack is false | `JF FalseLabel_2` |
 | `Label:` | Define a label for jumps | `StartWhile_1:` |
+| `CALL func` | Call a function | `CALL sum` |
+| `RET` | Return from a function | `RET` |
+| `END func` | End of function declaration | `END sum` |
 
 ## Building and Running
 
-To build the compiler:
+To build the compiler on Windows, you can use the provided batch file:
 
-```bash
-gcc -o compiler src/main.c src/lex.yy.c src/y.tab.c src/symbol_table.c src/quadruples.c
+```batch
+run.batGraphical User Interface
+The project includes a graphical user interface built with Python and Tkinter for a more user-friendly compilation experience.
+
+Features
+Source code editor with syntax highlighting
+File open/save functionality
+One-click compilation
+Tabbed output display showing compiler messages and generated quadruples
+Status bar for process feedback
