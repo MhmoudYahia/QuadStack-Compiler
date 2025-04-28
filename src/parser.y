@@ -12,7 +12,7 @@ int in_loop = 0;
 int current_param_count = 0; 
 int current_arg_count = 0; 
 int in_switch = 0;  
-
+char* latest_end_label = NULL;
 int line_num = 1;
 
 int is_constant = 0;
@@ -28,6 +28,9 @@ void add_function_declaration(char *id, DataType return_type);
 void add_parameter(char *id, DataType type);
 DataType get_param_type_by_index(const char *function_name, int index);
 const char* data_type_to_string(DataType type);
+char* get_latest_end_label();
+void set_latest_end_label(char* label);
+void free_latest_end_label();
 DataType current_function_type = TYPE_VOID; 
 char* current_function_name = NULL;       
 int has_return_statement = 0;     
@@ -264,26 +267,69 @@ parameter:
           }
         ;
 switch_statement: 
-        SWITCH LPAREN expression RPAREN LBRACE
+        SWITCH {
+            // We need to store a value here, before we've accumulated too many symbols
+            $<sval>1 = NULL; // Initialize to prevent garbage
+        } LPAREN expression RPAREN {
+            // Now store the end label after the expression
+            char* end_label = generate_label("EndLoop");
+            $<sval>1 = strdup(end_label); // Store in position 1 which we allocated earlier
+            in_switch++; // Enter switch
+        } LBRACE
         { 
             enter_scope(symbol_table);
-            in_switch++; // Enter switch
         }
-        case_list 
+        case_list
         RBRACE
         { 
             exit_scope(symbol_table);
+            
+            // Place the end switch label
+            emit_label($<sval>1);
+            
+            // Free allocated memory
+            free($<sval>1);
             in_switch--; // Exit switch
         }
         ;
-case_list: 
+
+case_list:
         case_item
       | case_list case_item
       ;
 
+
 case_item: 
-        CASE NUMBER COLON statements
+        CASE NUMBER {
+            // Put this action right after the token to avoid position problems
+            // Compare switch expression with case value
+            sprintf(value_buffer, "%d", $2);
+            emit_push(value_buffer);
+            emit(OP_EQ, NULL, NULL, NULL);
+            
+            // Generate false label for this case
+            char* false_label = generate_label("FalseLabel");
+            emit_jf(false_label);
+            
+            // Store the false label
+            $<sval>2 = strdup(false_label);
+        } COLON statements
+        {
+            // After case body, jump to end of switch
+            // We need to refer to the switch end label here
+            char* switch_end_label = get_latest_end_label(); // You need to implement this function
+            emit_jmp(switch_end_label);
+            
+            // Place the false label for the next case
+            emit_label($<sval>2);
+            
+            free($<sval>2);
+        }
       | DEFAULT COLON statements
+        {
+            // Default case has no condition check
+            // Just executes the statements and falls through
+        }
       ;
 
 function_call: 
@@ -737,13 +783,13 @@ optional_else:
 loop_statement: WHILE {
                   char* start_label = generate_label("StartWhile");
                   emit_label(start_label);
-                  $<sval>$ = start_label; // Save start label
+                  $<sval>1 = strdup(start_label); // Must use position number (1)
               } LPAREN
               { in_loop++; }  // Enter loop
               expression RPAREN {
                   char* false_label = generate_label("FalseLabel");
                   emit_jf(false_label);
-                  $<sval>$ = false_label; // Save false label
+                  $<sval>6 = strdup(false_label); // Must use position number (6)
               } LBRACE 
               { enter_scope(symbol_table); }
               statements RBRACE
@@ -752,41 +798,94 @@ loop_statement: WHILE {
                   in_loop--;  // Exit loop
                   emit_jmp($<sval>1); // Jump back to start
                   emit_label($<sval>6); // Place false label
+
+                  char* end_label = generate_label("EndLoop");
+                  emit_label(end_label);
                   while_counter++;
+                  
+                  // Free allocated memory
+                  free($<sval>1);
+                  free($<sval>6);
               }
               | REPEAT 
-              { in_loop++; }  // Enter loop
+             { 
+                in_loop++;  // Enter loop
+                char* start_label = generate_label("StartRepeatUntilLoop");
+                emit_label(start_label);
+                $<sval>1 = strdup(start_label); // Save start label
+            }  // Enter loop
               LBRACE 
               { enter_scope(symbol_table); }
               statements RBRACE UNTIL LPAREN expression RPAREN SEMICOLON
-              { 
-                  exit_scope(symbol_table);
-                  in_loop--;  // Exit loop
-              }
+                { 
+                    exit_scope(symbol_table);
+                    in_loop--;  // Exit loop
+                    
+                    // After expression evaluation, if false, jump over the loop-back
+                    char* false_label = generate_label("FalseLabel");
+                    emit_jf(false_label);
+                    
+                    // Jump back to start of loop for next iteration
+                    emit_jmp($<sval>1);
+                    
+                    // Place false label (end of loop)
+                    emit_label(false_label);
+                    
+                    // Free allocated memory
+                    free($<sval>1);
+                }
               | FOR LPAREN 
                 { 
                     enter_scope(symbol_table);
                     in_loop++;  // Enter loop
                 }
                 for_init SEMICOLON 
+                  {
+                    // Generate start label for the loop
+                    char* start_label = generate_label("StartFor");
+                    emit_label(start_label);
+                    $<sval>1 = strdup(start_label); // Save start label
+                }
                 optional_expression SEMICOLON 
+                  {
+                    // Generate false label to jump to when condition fails
+                    char* false_label = generate_label("FalseLabel");
+                    emit_jf(false_label);
+                    $<sval>7 = strdup(false_label); // Save false label
+                }
                 optional_assignment RPAREN LBRACE 
                 statements RBRACE
-                { 
+                 { 
                     exit_scope(symbol_table);
                     in_loop--;  // Exit loop
+                    
+                    // Jump back to condition check
+                    emit_jmp($<sval>1);
+                    
+                    // Place false label after loop
+                    emit_label($<sval>7);
+                    
+                    // Add end label for any break statements to target
+                    char* end_label = generate_label("EndLoop");
+                    emit_label(end_label);
+                    
+                    // Free allocated memory
+                    free($<sval>1);
+                    free($<sval>7);
                 }
               ;
 
 for_declaration: type ID 
                {
                    add_variable_declaration($2, $1);
+                    emit_pop($2); 
                }
                | type ID ASSIGN expression
                {
                    add_variable_declaration($2, $1);
                    mark_initialized(symbol_table, $2);
-                   
+                   emit_pop($2);
+
                    if ($1 != $4 && !($1 == TYPE_FLOAT && $4 == TYPE_INT)) {
                        yyerror("Type mismatch in declaration");
                    }
@@ -896,4 +995,21 @@ void add_array_declaration(char *id, DataType type, int size) {
             entry->is_constant = 1;
     }
     is_constant = 0;  
+}
+
+
+
+char* get_latest_end_label() {
+    return latest_end_label;
+}
+
+void set_latest_end_label(char* label) {
+    latest_end_label = strdup(label);
+}
+
+void free_latest_end_label() {
+    if (latest_end_label) {
+        free(latest_end_label);
+        latest_end_label = NULL;
+    }
 }
