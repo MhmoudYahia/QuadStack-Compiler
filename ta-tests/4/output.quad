@@ -1,0 +1,42 @@
+main:
+	PUSH 0
+	POP scoped
+	PUSH 0
+	POP i
+	PUSH 1
+	PUSH scoped
+	ADD
+	POP scoped
+	PUSH 5
+	POP scoped
+	PUSH 1
+	PUSH scoped
+	ADD
+	POP scoped
+	PUSH scoped
+	PUSH i
+	ADD
+	POP i
+	PUSH 10
+	POP scoped
+	PUSH scoped
+	PUSH i
+	ADD
+	POP i
+	PUSH 5
+	POP scoped
+	PUSH scoped
+	PUSH i
+	ADD
+	POP i
+	PUSH 10
+	POP scoped
+	PUSH scoped
+	PUSH i
+	ADD
+	POP i
+	PUSH 2
+	POP scoped
+	PUSH 0
+	RET
+END main:

@@ -1,0 +1,182 @@
+add:
+	PUSH 1
+	POP a
+	PUSH b
+	PUSH a
+	ADD
+	POP a
+	PUSH a
+	PUSH b
+	ADD
+	RET
+END add:
+func:
+	RET
+END func:
+main:
+	PUSH 0
+	POP i
+	PUSH 5
+	POP j
+	PUSH 1
+	POP flag
+	PUSH 88
+	POP ch
+	PUSH 2.500000
+	POP f
+	PUSH "foo"
+	POP s
+	PUSH "bar"
+	POP t
+	PUSH 3
+	POP i
+	PUSH j
+	PUSH i
+	ADD
+	POP i
+	PUSH 0
+	POP k
+StartFor_0:
+	PUSH k
+	PUSH 3
+	LT
+	JF FalseLabel_1
+	PUSH k
+	PUSH i
+	ADD
+	POP i
+StartWhile_2:
+	PUSH i
+	PUSH 10
+	LT
+	JF FalseLabel_3
+	PUSH i
+	PUSH 1
+	BITWISE_AND
+	PUSH 0
+	EQ
+	POP flag
+	PUSH flag
+	JF FalseLabel_4
+	JMP EndLoop_5
+FalseLabel_4:
+EndLoop_5:
+	PUSH i
+	PUSH 1
+	ADD
+	POP i
+	PUSH i
+	PUSH 7
+	GEQ
+	JF FalseLabel_6
+FalseLabel_6:
+	JMP StartWhile_2
+FalseLabel_3:
+EndLoop_7:
+StartRepeatUntilLoop_8:
+	PUSH i
+	PUSH 4
+	EQ
+	JF FalseLabel_9
+FalseLabel_9:
+	PUSH i
+	PUSH 0
+	EQ
+	JF FalseLabel_10
+	JMP StartRepeatUntilLoop_8
+FalseLabel_10:
+	JMP StartFor_0
+FalseLabel_1:
+EndLoop_11:
+	PUSH i
+	PUSH 0
+	EQ
+	JF FalseLabel_13
+	JMP 
+FalseLabel_13:
+	PUSH 1
+	EQ
+	JF FalseLabel_14
+	JMP 
+FalseLabel_14:
+	PUSH 2
+	EQ
+	JF FalseLabel_15
+	JMP 
+FalseLabel_15:
+EndLoop_12:
+	PUSH 2
+	PUSH i
+	ADD
+	POP i
+	PUSH 1
+	PUSH i
+	SUB
+	POP i
+	PUSH 3
+	PUSH i
+	MUL
+	POP i
+	PUSH 2
+	PUSH i
+	DIV
+	POP i
+	PUSH 5
+	PUSH i
+	MOD
+	POP i
+	PUSH 1
+	PUSH i
+	BITWISE_AND
+	POP i
+	PUSH 2
+	PUSH i
+	BITWISE_OR
+	POP i
+	PUSH 3
+	PUSH i
+	BITWISE_XOR
+	POP i
+	PUSH 1
+	PUSH i
+	SHL
+	POP i
+	PUSH 1
+	PUSH i
+	SHR
+	POP i
+	PUSH i
+	BITWISE_NOT
+	POP i
+	PUSH 0.500000
+	PUSH f
+	SUB
+	POP f
+	PUSH 2.000000
+	PUSH f
+	MUL
+	POP f
+	PUSH 2.000000
+	PUSH f
+	DIV
+	POP f
+	PUSH 1
+	POP q
+	PUSH flag
+	LOGICAL_NOT
+	PUSH q
+	LOGICAL_AND
+	PUSH i
+	PUSH j
+	GEQ
+	LOGICAL_OR
+	POP flag
+	PUSH t
+	PUSH s
+	ADD
+	POP s
+	PUSH i
+	PUSH j
+	CALL add
+	RET
+END main:

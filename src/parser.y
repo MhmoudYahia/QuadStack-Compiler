@@ -38,10 +38,14 @@ int has_return_statement = 0;
 char value_buffer[100];
 %}
 
+%left OR
+%left AND
+%right NOT
+
 %token IF ELSE WHILE REPEAT UNTIL FOR BREAK INT FLOAT CHAR VOID RETURN
 %token PLUS MINUS MULTIPLY DIVIDE ASSIGN LPAREN RPAREN LBRACE RBRACE SEMICOLON BOOL STRING BOOL_LITERAL
-%token COMMA ID NUMBER SWITCH CASE DEFAULT EQ LT GT LE GE NE CONST AND OR NOT COLON LBRACKET RBRACKET ARROW INC DEC TERNARY FLOAT_LITERAL CHAR_LITERAL STRING_LITERAL  MODULO POWER LSHIFT RSHIFT BITWISE_OR BITWISE_AND CONTINUE
-
+%token COMMA ID NUMBER SWITCH CASE DEFAULT EQ LT GT LE GE NE CONST COLON LBRACKET RBRACKET ARROW INC DEC TERNARY FLOAT_LITERAL CHAR_LITERAL STRING_LITERAL  MODULO POWER LSHIFT RSHIFT BITWISE_OR BITWISE_AND CONTINUE BITWISE_NOT
+%token PLUS_ASSIGN MINUS_ASSIGN MUL_ASSIGN DIV_ASSIGN MOD_ASSIGN AND_ASSIGN OR_ASSIGN XOR_ASSIGN LSHIFT_ASSIGN RSHIFT_ASSIGN
 %union {
     int ival;
     float fval;
@@ -68,14 +72,14 @@ program:
     statements
     { 
    
-        print_symbol_table(symbol_table);
+        // print_symbol_table(symbol_table);
     }
     ;
 
-statements: statement
+statements: /* empty */
+          | statement
           | statements statement
           ;
-
 statement: declaration
          | assignment SEMICOLON
          | if_statement
@@ -184,24 +188,30 @@ type: INT   { $$ = TYPE_INT; current_type = TYPE_INT; }
     | CONST STRING { $$ = TYPE_STRING; current_type = TYPE_STRING; is_constant = 1; }
     ;
 
-declaration: type ID 
+declaration: type declaration_list SEMICOLON
+           | type ID LBRACKET NUMBER RBRACKET  
            {
-               add_variable_declaration($2, $1);
+               add_array_declaration($2, $1, $4);
            }
            SEMICOLON
-           | type ID 
+           ;
+
+declaration_list: 
+           ID 
            {
-               add_variable_declaration($2, $1);
+               add_variable_declaration($1, current_type);
            }
-           ASSIGN expression
+           | ID ASSIGN expression
            {
-               mark_initialized(symbol_table, $2);
-               emit_pop($2);
-               if ($1 != $5) {
-                   if ($1 == TYPE_INT && $5 == TYPE_BOOL) {
+               add_variable_declaration($1, current_type);
+               mark_initialized(symbol_table, $1);
+               emit_pop($1);
+               
+               if (current_type != $3) {
+                   if (current_type == TYPE_INT && $3 == TYPE_BOOL) {
                        printf("Note: Converting boolean value to integer at line %d\n", line_num);
                    }
-                   else if ($1 == TYPE_FLOAT && $5 == TYPE_INT) {
+                   else if (current_type == TYPE_FLOAT && $3 == TYPE_INT) {
                        printf("Note: Converting integer to float at line %d\n", line_num);
                    }
                    else {
@@ -209,12 +219,28 @@ declaration: type ID
                    }
                }
            }
-           SEMICOLON
-           | type ID LBRACKET NUMBER RBRACKET  
+           | declaration_list COMMA ID
            {
-               add_array_declaration($2, $1, $4);
+               add_variable_declaration($3, current_type);
            }
-           SEMICOLON
+           | declaration_list COMMA ID ASSIGN expression
+           {
+               add_variable_declaration($3, current_type);
+               mark_initialized(symbol_table, $3);
+               emit_pop($3);
+               
+               if (current_type != $5) {
+                   if (current_type == TYPE_INT && $5 == TYPE_BOOL) {
+                       printf("Note: Converting boolean value to integer at line %d\n", line_num);
+                   }
+                   else if (current_type == TYPE_FLOAT && $5 == TYPE_INT) {
+                       printf("Note: Converting integer to float at line %d\n", line_num);
+                   }
+                   else {
+                       yyerror("Type mismatch in declaration");
+                   }
+               }
+           }
            ;
 
 function_declaration: 
@@ -270,14 +296,33 @@ parameters:
           parameter
         | parameters COMMA parameter
         ;
-
 parameter: 
           type ID
           {
               add_parameter($2, $1);
               current_param_count++; 
-
-               emit_pop($2);
+          }
+        | type ID ASSIGN expression
+          {
+              add_parameter($2, $1);
+              mark_initialized(symbol_table, $2);
+              
+              // Create a default value identifier
+              char param_default[100];
+              sprintf(param_default, "%s_default_%d", current_function_name, current_param_count);
+              
+              // Pop the default value expression into this named storage
+              emit_pop(param_default);
+              
+              // Store the parameter default value in symbol table - this is CRITICAL
+              SymbolTableEntry *entry = lookup_symbol(symbol_table, $2, symbol_table->current_scope);
+              if (entry != NULL) {
+                  entry->has_default_value = 1;
+                  strncpy(entry->default_value, param_default, 99);
+                  entry->default_value[99] = '\0';
+              }
+              
+              current_param_count++;
           }
         ;
 switch_statement: 
@@ -345,7 +390,6 @@ case_item:
             // Just executes the statements and falls through
         }
       ;
-
 function_call: 
       ID LPAREN 
       {
@@ -355,50 +399,52 @@ function_call:
       {
           SymbolTableEntry *entry = lookup_symbol_all_scopes(symbol_table, $1);
           if (entry == NULL) {
-              yyerror("Undefined function");
+              char err_msg[100];
+              sprintf(err_msg, "Undefined function '%s'", $1);
+              yyerror(err_msg);
               $$ = TYPE_INT; 
           } else if (entry->symbol_type != SYM_FUNCTION) {
-              yyerror("Not a function");
+              char err_msg[100];
+              sprintf(err_msg, "'%s' is not a function", $1);
+              yyerror(err_msg);
               $$ = TYPE_INT; 
           } else {
-              mark_used(symbol_table, $1);
-              
               int expected_params = get_param_count(symbol_table, $1);
-              if (current_arg_count > expected_params) {
-                  char err_msg[100];
-                  sprintf(err_msg, "Too many arguments in call to function '%s': expected %d, got %d", 
-                          $1, expected_params, current_arg_count);
-                  yyerror(err_msg);
-              } else if (current_arg_count < expected_params) {
-                  char err_msg[100];
-                  sprintf(err_msg, "Too few arguments in call to function '%s': expected %d, got %d", 
-                          $1, expected_params, current_arg_count);
-                  yyerror(err_msg);
-              } else {
-                  for (int i = 0; i < current_arg_count; i++) {
-                      DataType expected_type = get_param_type_by_index($1, i);
-                      if (current_arg_types[i] != expected_type) {
-                          if (expected_type == TYPE_FLOAT && current_arg_types[i] == TYPE_INT) {
-                              printf("Note: Converting integer to float in argument %d of function '%s'\n", 
-                                     i+1, $1);
-                          } else {
-                              char err_msg[100];
-                              sprintf(err_msg, "Type mismatch for argument %d in call to function '%s'", 
-                                      i+1, $1);
-                              yyerror(err_msg);
+    
+              
+              int function_scope = entry->scope_level;
+              
+              if (current_arg_count < expected_params) {
+                  SymbolTableEntry *param = symbol_table->head;
+                  int param_index = 0;
+                  
+                  while (param != NULL) {
+                      if (param->symbol_type == SYM_PARAMETER && param->scope_level == function_scope + 1) {
+                          if (param_index >= current_arg_count) {
+                              if (param->has_default_value) {
+                                         param->default_value, param->name;
+                                  emit_push(param->default_value);
+                                  current_arg_count++;
+                              } else {
+                                  char err_msg[100];
+                                  sprintf(err_msg, "Missing argument for parameter '%s' in function '%s'", 
+                                         param->name, $1);
+                                  yyerror(err_msg);
+                              }
                           }
+                          param_index++;
                       }
+                      param = param->next;
                   }
               }
-              emit(OP_CALL, $1, NULL, NULL);
-
               
-              $$ = entry->data_type; 
+              char arg_count_str[10];
+              sprintf(arg_count_str, "%d", current_arg_count);
+              emit(OP_CALL, $1, arg_count_str, NULL);
+              $$ = entry->data_type;
           }
       }
       ;
-
-
 
 assignment: ID ASSIGN expression
     {
@@ -423,6 +469,229 @@ assignment: ID ASSIGN expression
         
         if (is_constant_var(symbol_table, $1)) {
             yyerror("Cannot reassign a constant variable");
+        }
+        
+        $$ = id_type;
+    }
+      | ID PLUS_ASSIGN expression
+    {
+        check_variable_use($1);
+        DataType id_type = get_type(symbol_table, $1);
+        mark_initialized(symbol_table, $1);
+        
+        emit_push($1);            // Push x
+        emit(OP_ADD, NULL, NULL, NULL);  
+        emit_pop($1);             
+        
+        if (id_type == TYPE_BOOL && ($3 == TYPE_INT || $3 == TYPE_FLOAT)) {
+            printf("Note: Converting numeric type to boolean at line %d\n", line_num);
+        }
+        else if (id_type != $3 && !(id_type == TYPE_FLOAT && $3 == TYPE_INT)) {
+            char err_msg[100];
+            sprintf(err_msg, "Type mismatch in += operation");
+            yyerror(err_msg);
+        }
+        
+        if (is_constant_var(symbol_table, $1)) {
+            yyerror("Cannot modify a constant variable");
+        }
+        
+        $$ = id_type;
+    }
+    | ID MINUS_ASSIGN expression
+    {
+        check_variable_use($1);
+        DataType id_type = get_type(symbol_table, $1);
+        mark_initialized(symbol_table, $1);
+        
+        emit_push($1);           
+        emit(OP_SUB, NULL, NULL, NULL); 
+        emit_pop($1);            
+        
+        if (id_type != $3 && !(id_type == TYPE_FLOAT && $3 == TYPE_INT)) {
+            char err_msg[100];
+            sprintf(err_msg, "Type mismatch in -= operation");
+            yyerror(err_msg);
+        }
+        
+        if (is_constant_var(symbol_table, $1)) {
+            yyerror("Cannot modify a constant variable");
+        }
+        
+        $$ = id_type;
+    }
+    | ID MUL_ASSIGN expression
+    {
+        check_variable_use($1);
+        DataType id_type = get_type(symbol_table, $1);
+        mark_initialized(symbol_table, $1);
+        
+        emit_push($1);            
+        emit(OP_MUL, NULL, NULL, NULL);  
+        emit_pop($1);        
+        
+        if (id_type != $3 && !(id_type == TYPE_FLOAT && $3 == TYPE_INT)) {
+            char err_msg[100];
+            sprintf(err_msg, "Type mismatch in *= operation");
+            yyerror(err_msg);
+        }
+        
+        if (is_constant_var(symbol_table, $1)) {
+            yyerror("Cannot modify a constant variable");
+        }
+        
+        $$ = id_type;
+    }
+    | ID DIV_ASSIGN expression
+    {
+        check_variable_use($1);
+        DataType id_type = get_type(symbol_table, $1);
+        mark_initialized(symbol_table, $1);
+        
+        emit_push($1);         
+        emit(OP_DIV, NULL, NULL, NULL);
+        emit_pop($1);         
+        
+        if (id_type != $3 && !(id_type == TYPE_FLOAT && $3 == TYPE_INT)) {
+            char err_msg[100];
+            sprintf(err_msg, "Type mismatch in /= operation");
+            yyerror(err_msg);
+        }
+        
+        if (is_constant_var(symbol_table, $1)) {
+            yyerror("Cannot modify a constant variable");
+        }
+        
+        $$ = id_type;
+    }
+    | ID MOD_ASSIGN expression
+    {
+        check_variable_use($1);
+        DataType id_type = get_type(symbol_table, $1);
+        mark_initialized(symbol_table, $1);
+        
+        emit_push($1);         
+        emit(OP_MOD, NULL, NULL, NULL);  
+        emit_pop($1);           
+        
+        if (id_type != TYPE_INT || $3 != TYPE_INT) {
+            char err_msg[100];
+            sprintf(err_msg, "Modulo operation requires integer operands");
+            yyerror(err_msg);
+        }
+        
+        if (is_constant_var(symbol_table, $1)) {
+            yyerror("Cannot modify a constant variable");
+        }
+        
+        $$ = id_type;
+    }
+    | ID AND_ASSIGN expression
+    {
+        check_variable_use($1);
+        DataType id_type = get_type(symbol_table, $1);
+        mark_initialized(symbol_table, $1);
+        
+        emit_push($1);          
+        emit(OP_BITWISE_AND, NULL, NULL, NULL); 
+        emit_pop($1);       
+        
+        if (id_type != TYPE_INT || $3 != TYPE_INT) {
+            char err_msg[100];
+            sprintf(err_msg, "Bitwise operations require integer operands");
+            yyerror(err_msg);
+        }
+        
+        if (is_constant_var(symbol_table, $1)) {
+            yyerror("Cannot modify a constant variable");
+        }
+        
+        $$ = id_type;
+    }
+    | ID OR_ASSIGN expression
+    {
+        check_variable_use($1);
+        DataType id_type = get_type(symbol_table, $1);
+        mark_initialized(symbol_table, $1);
+        
+        emit_push($1);         
+        emit(OP_BITWISE_OR, NULL, NULL, NULL);
+        emit_pop($1);          
+        
+        if (id_type != TYPE_INT || $3 != TYPE_INT) {
+            char err_msg[100];
+            sprintf(err_msg, "Bitwise operations require integer operands");
+            yyerror(err_msg);
+        }
+        
+        if (is_constant_var(symbol_table, $1)) {
+            yyerror("Cannot modify a constant variable");
+        }
+        
+        $$ = id_type;
+    }
+    | ID XOR_ASSIGN expression
+    {
+        check_variable_use($1);
+        DataType id_type = get_type(symbol_table, $1);
+        mark_initialized(symbol_table, $1);
+        
+        emit_push($1);            
+        emit(OP_BITWISE_XOR, NULL, NULL, NULL); 
+        emit_pop($1);         
+        
+        if (id_type != TYPE_INT || $3 != TYPE_INT) {
+            char err_msg[100];
+            sprintf(err_msg, "Bitwise operations require integer operands");
+            yyerror(err_msg);
+        }
+        
+        if (is_constant_var(symbol_table, $1)) {
+            yyerror("Cannot modify a constant variable");
+        }
+        
+        $$ = id_type;
+    }
+    | ID LSHIFT_ASSIGN expression
+    {
+        check_variable_use($1);
+        DataType id_type = get_type(symbol_table, $1);
+        mark_initialized(symbol_table, $1);
+        
+        emit_push($1);           
+        emit(OP_LSHIFT, NULL, NULL, NULL);
+        emit_pop($1);        
+        
+        if (id_type != TYPE_INT || $3 != TYPE_INT) {
+            char err_msg[100];
+            sprintf(err_msg, "Shift operations require integer operands");
+            yyerror(err_msg);
+        }
+        
+        if (is_constant_var(symbol_table, $1)) {
+            yyerror("Cannot modify a constant variable");
+        }
+        
+        $$ = id_type;
+    }
+    | ID RSHIFT_ASSIGN expression
+    {
+        check_variable_use($1);
+        DataType id_type = get_type(symbol_table, $1);
+        mark_initialized(symbol_table, $1);
+        
+        emit_push($1);        
+        emit(OP_RSHIFT, NULL, NULL, NULL);  
+        emit_pop($1);           
+        
+        if (id_type != TYPE_INT || $3 != TYPE_INT) {
+            char err_msg[100];
+            sprintf(err_msg, "Shift operations require integer operands");
+            yyerror(err_msg);
+        }
+        
+        if (is_constant_var(symbol_table, $1)) {
+            yyerror("Cannot modify a constant variable");
         }
         
         $$ = id_type;
@@ -503,10 +772,13 @@ arguments:
           {
               current_arg_count = 1; 
               current_arg_types[0] = $1;
+
           }
         | arguments COMMA expression
           {
               current_arg_types[current_arg_count] = $3; 
+
+
               current_arg_count++;
           }
         ;
@@ -514,41 +786,42 @@ arguments:
 
 expression: logic_expression
           ;
+
+
 logic_expression: 
           rel_expression { $$ = $1; }
         | logic_expression AND rel_expression 
-          { 
-               emit(OP_LOGICAL_AND, NULL, NULL, NULL);  
-
-              if (($1 != TYPE_BOOL && $1 != TYPE_INT && $1 != TYPE_FLOAT) || 
-                  ($3 != TYPE_BOOL && $3 != TYPE_INT && $3 != TYPE_FLOAT)) {
-                  yyerror("Logical operations require boolean or numeric operands");
-                  $$ = TYPE_BOOL; 
-              } else {
-                  $$ = TYPE_BOOL; 
+          {
+              emit(OP_LOGICAL_AND, NULL, NULL, NULL);
+              
+              if ($1 != TYPE_BOOL || $3 != TYPE_BOOL) {
+                  char err_msg[100];
+                  sprintf(err_msg, "Logical AND operation requires boolean operands");
+                  yyerror(err_msg);
               }
+              $$ = TYPE_BOOL;
           }
         | logic_expression OR rel_expression  
-          { 
-                          emit(OP_LOGICAL_OR, NULL, NULL, NULL); 
-
-              if (($1 != TYPE_BOOL && $1 != TYPE_INT && $1 != TYPE_FLOAT) || 
-                  ($3 != TYPE_BOOL && $3 != TYPE_INT && $3 != TYPE_FLOAT)) {
-                  yyerror("Logical operations require boolean or numeric operands");
-                  $$ = TYPE_BOOL; 
-              } else {
-                  $$ = TYPE_BOOL; 
+          {
+              emit(OP_LOGICAL_OR, NULL, NULL, NULL);
+              
+              if ($1 != TYPE_BOOL || $3 != TYPE_BOOL) {
+                  char err_msg[100];
+                  sprintf(err_msg, "Logical OR operation requires boolean operands");
+                  yyerror(err_msg);
               }
+              $$ = TYPE_BOOL;
           }
         | NOT rel_expression                  
-          { 
-            emit(OP_NOT, NULL, NULL, NULL);
-              if ($2 != TYPE_BOOL && $2 != TYPE_INT && $2 != TYPE_FLOAT) {
-                  yyerror("Logical NOT requires a boolean or numeric operand");
-                  $$ = TYPE_BOOL; 
-              } else {
-                  $$ = TYPE_BOOL; 
+          {
+              emit(OP_NOT, NULL, NULL, NULL);
+              
+              if ($2 != TYPE_BOOL) {
+                  char err_msg[100];
+                  sprintf(err_msg, "Logical NOT operation requires boolean operand");
+                  yyerror(err_msg);
               }
+              $$ = TYPE_BOOL;  // Essential: Set the result type to BOOL
           }
         ;
 
@@ -714,6 +987,55 @@ factor: ID
           emit_push($1);
           $$ = get_type(symbol_table, $1);
       }
+       | INC ID  // Pre-increment: ++x in expressions
+      {
+          check_variable_use($2);
+          mark_used(symbol_table, $2);
+          SymbolTableEntry *entry = lookup_symbol_all_scopes(symbol_table, $2);
+          if (entry->data_type != TYPE_INT && entry->data_type != TYPE_FLOAT) {
+              char err_msg[100];
+              sprintf(err_msg, "Increment operator requires numeric operand");
+              yyerror(err_msg);
+          }
+          if (entry->is_constant) {
+              char err_msg[100];
+              sprintf(err_msg, "Cannot increment constant variable '%s'", $2);
+              yyerror(err_msg);
+          }
+          
+          emit_push($2);       
+          emit_push("1");      
+          emit(OP_ADD, NULL, NULL, NULL); 
+          emit_pop($2);       
+          emit_push($2);        
+          
+          $$ = entry->data_type;
+      }
+      | DEC ID  
+      {
+          check_variable_use($2);
+          mark_used(symbol_table, $2);
+          SymbolTableEntry *entry = lookup_symbol_all_scopes(symbol_table, $2);
+          if (entry->data_type != TYPE_INT && entry->data_type != TYPE_FLOAT) {
+              char err_msg[100];
+              sprintf(err_msg, "Decrement operator requires numeric operand");
+              yyerror(err_msg);
+          }
+          if (entry->is_constant) {
+              char err_msg[100];
+              sprintf(err_msg, "Cannot decrement constant variable '%s'", $2);
+              yyerror(err_msg);
+          }
+          
+       
+          emit_push($2);     
+          emit_push("1");     
+          emit(OP_SUB, NULL, NULL, NULL);
+          emit_pop($2);        
+          emit_push($2);        
+          
+          $$ = entry->data_type;
+      }
       | ID LBRACKET expression RBRACKET
       {
           check_variable_use($1);
@@ -739,7 +1061,13 @@ factor: ID
           emit_push(value_buffer);
           $$ = TYPE_FLOAT; 
       }
-      | CHAR_LITERAL { $$ = TYPE_CHAR; }
+      | CHAR_LITERAL { 
+        
+         sprintf(value_buffer, "%d", (int)$1);  
+    emit_push(value_buffer);
+    $$ = TYPE_CHAR; 
+            
+        $$ = TYPE_CHAR; }
       | STRING_LITERAL  { 
           emit_push($1);
           $$ = TYPE_STRING; 
@@ -753,21 +1081,24 @@ factor: ID
           emit(OP_NEG, NULL, NULL, NULL);
           $$ = $2; 
       }
+       | BITWISE_NOT factor   {
+          emit(OP_BITWISE_NOT, NULL, NULL, NULL);
+          if ($2 != TYPE_INT) {
+              yyerror("Bitwise NOT operator requires integer operand");
+          }
+          $$ = TYPE_INT;
+      }
       | function_call { $$ = $1; }
       | LPAREN expression RPAREN { $$ = $2; }
       ;
 
 if_statement: IF LPAREN expression RPAREN 
             {
-                // Generate labels before processing blocks
                 char* false_label = generate_label("FalseLabel");
-                char* end_label = generate_label("EndLoop");
                 
-                // Store both labels
                 $<sval>$ = false_label;
                 if_counter++;
                 
-                // If expression is false, jump to false branch
                 emit_jf(false_label);
             }
             LBRACE 
@@ -776,22 +1107,41 @@ if_statement: IF LPAREN expression RPAREN
             { 
                 exit_scope(symbol_table);
                 
-                // After if block, jump to end (skip else)
                 char* end_label = generate_label("EndLoop");
                 emit_jmp(end_label);
                 
-                // Place false label (beginning of else part)
                 emit_label($<sval>5);
                 
-                // Store the end label for later use
                 $<sval>$ = end_label;
             }
             optional_else
             { 
-                // Place end label after entire if-else
                 emit_label($<sval>10);
             }
+            | IF LPAREN expression RPAREN
+            {
+                char* false_label = generate_label("FalseLabel");
+                
+                $<sval>$ = false_label;
+                if_counter++;
+                
+                emit_jf(false_label);
+            }
+            simple_statement
+            {
+                emit_label($<sval>5);
+            }
             ;
+
+simple_statement: assignment SEMICOLON
+                | break_statement
+                | continue_statement
+                | return_statement SEMICOLON
+                | increment_statement SEMICOLON
+                | function_call SEMICOLON
+                ;
+
+
 optional_else:
              | ELSE LBRACE 
                { enter_scope(symbol_table); }
@@ -803,93 +1153,83 @@ optional_else:
 loop_statement: WHILE {
                   char* start_label = generate_label("StartWhile");
                   emit_label(start_label);
-                  $<sval>1 = strdup(start_label); // Must use position number (1)
+                  $<sval>1 = strdup(start_label); 
               } LPAREN
-              { in_loop++; }  // Enter loop
+              { in_loop++; }  
               expression RPAREN {
                   char* false_label = generate_label("FalseLabel");
                   emit_jf(false_label);
-                  $<sval>6 = strdup(false_label); // Must use position number (6)
+                  $<sval>6 = strdup(false_label); 
               } LBRACE 
               { enter_scope(symbol_table); }
               statements RBRACE
               { 
                   exit_scope(symbol_table);
-                  in_loop--;  // Exit loop
-                  emit_jmp($<sval>1); // Jump back to start
-                  emit_label($<sval>6); // Place false label
+                  in_loop--;  
+                  emit_jmp($<sval>1); 
+                  emit_label($<sval>6); 
 
                   char* end_label = generate_label("EndLoop");
                   emit_label(end_label);
                   while_counter++;
                   
-                  // Free allocated memory
                   free($<sval>1);
                   free($<sval>6);
               }
               | REPEAT 
              { 
-                in_loop++;  // Enter loop
+                in_loop++; 
                 char* start_label = generate_label("StartRepeatUntilLoop");
                 emit_label(start_label);
-                $<sval>1 = strdup(start_label); // Save start label
-            }  // Enter loop
+                $<sval>1 = strdup(start_label); 
+            }  
               LBRACE 
               { enter_scope(symbol_table); }
               statements RBRACE UNTIL LPAREN expression RPAREN SEMICOLON
                 { 
                     exit_scope(symbol_table);
-                    in_loop--;  // Exit loop
+                    in_loop--; 
                     
-                    // After expression evaluation, if false, jump over the loop-back
                     char* false_label = generate_label("FalseLabel");
                     emit_jf(false_label);
                     
-                    // Jump back to start of loop for next iteration
                     emit_jmp($<sval>1);
                     
-                    // Place false label (end of loop)
                     emit_label(false_label);
                     
-                    // Free allocated memory
                     free($<sval>1);
                 }
               | FOR LPAREN 
                 { 
                     enter_scope(symbol_table);
-                    in_loop++;  // Enter loop
+                    in_loop++;  
                 }
                 for_init SEMICOLON 
                   {
-                    // Generate start label for the loop
                     char* start_label = generate_label("StartFor");
                     emit_label(start_label);
-                    $<sval>1 = strdup(start_label); // Save start label
+                    $<sval>1 = strdup(start_label);
                 }
                 optional_expression SEMICOLON 
                   {
                     // Generate false label to jump to when condition fails
                     char* false_label = generate_label("FalseLabel");
                     emit_jf(false_label);
-                    $<sval>7 = strdup(false_label); // Save false label
+                    $<sval>7 = strdup(false_label); 
                 }
                 optional_assignment RPAREN LBRACE 
                 statements RBRACE
                  { 
                     exit_scope(symbol_table);
-                    in_loop--;  // Exit loop
+                    in_loop--; 
                     
-                    // Jump back to condition check
                     emit_jmp($<sval>1);
                     
-                    // Place false label after loop
                     emit_label($<sval>7);
                     
-                    // Add end label for any break statements to target
                     char* end_label = generate_label("EndLoop");
                     emit_label(end_label);
                     
-                    // Free allocated memory
                     free($<sval>1);
                     free($<sval>7);
                 }

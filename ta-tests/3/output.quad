@@ -1,0 +1,115 @@
+add:
+	PUSH 10
+	POP add_default_1
+	PUSH 20
+	POP add_default_2
+	PUSH a
+	PUSH b
+	ADD
+	PUSH c
+	ADD
+	RET
+END add:
+power:
+	PUSH 2
+	POP power_default_1
+	PUSH 1.000000
+	POP res
+	PUSH 0
+	POP i
+StartFor_0:
+	PUSH i
+	PUSH exp
+	LT
+	JF FalseLabel_1
+	PUSH base
+	PUSH res
+	MUL
+	POP res
+	JMP StartFor_0
+FalseLabel_1:
+EndLoop_2:
+	PUSH res
+	RET
+END power:
+is_even:
+	PUSH n
+	PUSH 2
+	MOD
+	PUSH 0
+	EQ
+	RET
+END is_even:
+toggle:
+	PUSH 1
+	POP toggle_default_0
+	PUSH v
+	LOGICAL_NOT
+	RET
+END toggle:
+main:
+	PUSH 3
+	POP i
+	PUSH 2.000000
+	PUSH 3
+	CALL power
+	POP f
+	CALL toggle
+	POP flag1
+	PUSH 0
+	CALL toggle
+	POP flag2
+	PUSH 5
+	POP scoped
+	PUSH 10
+	POP scoped
+	PUSH scoped
+	PUSH i
+	ADD
+	POP i
+	PUSH 1
+	PUSH 2
+	PUSH 3
+	CALL add
+	PUSH scoped
+	ADD
+	POP scoped
+	PUSH 1
+	PUSH 2
+	CALL add
+	PUSH scoped
+	ADD
+	POP scoped
+	PUSH 1
+	CALL add
+	PUSH scoped
+	ADD
+	POP scoped
+	PUSH 1.500000
+	CALL power
+	PUSH f
+	MUL
+	POP f
+	PUSH 1
+	PUSH i
+	SHL
+	POP i
+	PUSH 2
+	PUSH i
+	SHR
+	POP i
+	PUSH 3
+	PUSH i
+	BITWISE_OR
+	POP i
+	PUSH 7
+	PUSH i
+	BITWISE_AND
+	POP i
+	PUSH 1
+	PUSH i
+	BITWISE_XOR
+	POP i
+	PUSH i
+	RET
+END main:

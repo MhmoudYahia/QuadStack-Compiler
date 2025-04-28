@@ -40,6 +40,8 @@ typedef struct symbol_table_entry {
     int param_count;  
     int is_array;       // Flag to indicate if this is an array
     int array_size;     // Size of the array if applicable
+    int has_default_value;    // Flag to indicate if parameter has default value
+    char default_value[100];
     struct symbol_table_entry *next;
 } SymbolTableEntry;
 
@@ -67,6 +69,10 @@ void store_param_count(SymbolTable *table, const char *function_name, int count)
 int get_param_count(SymbolTable *table, const char *function_name);
 DataType get_param_type(SymbolTable *table, const char *function_name, int param_index);
 void add_array_declaration(char *id, DataType type, int size);
+void store_param_default(SymbolTable *table, const char *function_name, int param_index, const char *default_value);
+int param_has_default(SymbolTable *table, const char *function_name, int param_index);
+void print_scope_symbols(SymbolTable *table, int scope_level);
+const char* get_param_default(SymbolTable *table, const char *function_name, int param_index);
 // void check_variable_declaration(char *id);
 // void check_variable_use(char *id);
 // void add_variable_declaration(char *id, DataType type);

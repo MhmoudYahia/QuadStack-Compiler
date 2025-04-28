@@ -1,0 +1,152 @@
+main:
+	PUSH 12
+	POP ia
+	PUSH 5
+	POP ib
+	PUSH 7.500000
+	POP fa
+	PUSH 2.500000
+	POP fb
+	PUSH 1
+	POP ba
+	PUSH 0
+	POP bb
+	PUSH 65
+	POP ca
+	PUSH 3
+	POP cb
+	PUSH "foo"
+	POP sa
+	PUSH "bar"
+	POP sb
+	PUSH ia
+	PUSH ib
+	ADD
+	POP r0
+	PUSH ia
+	PUSH ia
+	SUB
+	POP r1
+	PUSH ia
+	PUSH ib
+	MUL
+	POP r2
+	PUSH ia
+	PUSH ib
+	PUSH 1
+	ADD
+	DIV
+	POP r3
+	PUSH ia
+	PUSH ib
+	MOD
+	POP r4
+	PUSH fa
+	PUSH fb
+	ADD
+	POP rf0
+	PUSH fa
+	PUSH fb
+	SUB
+	POP rf1
+	PUSH fa
+	PUSH fa
+	MUL
+	POP rf2
+	PUSH fa
+	PUSH fb
+	DIV
+	POP rf3
+	PUSH ib
+	PUSH ia
+	ADD
+	POP ia
+	PUSH ia
+	PUSH ia
+	SUB
+	POP ia
+	PUSH ia
+	PUSH ia
+	MUL
+	POP ia
+	PUSH ib
+	PUSH ia
+	DIV
+	POP ia
+	PUSH ib
+	PUSH ia
+	MOD
+	POP ia
+	PUSH fb
+	PUSH fa
+	ADD
+	POP fa
+	PUSH fb
+	PUSH fa
+	SUB
+	POP fa
+	PUSH fa
+	PUSH fa
+	MUL
+	POP fa
+	PUSH fb
+	PUSH fa
+	DIV
+	POP fa
+	PUSH 1
+	POP ua
+	PUSH 2
+	POP ub
+	PUSH ua
+	PUSH ia
+	BITWISE_AND
+	POP u0
+	PUSH ua
+	PUSH ib
+	BITWISE_OR
+	POP u1
+	PUSH ua
+	PUSH ib
+	POW
+	POP u2
+	PUSH ua
+	PUSH ia
+	SHL
+	POP u3
+	PUSH ua
+	PUSH ib
+	SHR
+	POP u4
+	PUSH ib
+	PUSH ua
+	BITWISE_OR
+	POP ua
+	PUSH ib
+	PUSH ua
+	BITWISE_XOR
+	POP ua
+	PUSH ia
+	PUSH ua
+	SHL
+	POP ua
+	PUSH ib
+	PUSH ua
+	SHR
+	POP ua
+	PUSH ub
+	PUSH ia
+	BITWISE_AND
+	POP ia
+	PUSH ia
+	PUSH ia
+	BITWISE_OR
+	POP ia
+	PUSH ib
+	PUSH ia
+	BITWISE_XOR
+	POP ia
+	PUSH sb
+	PUSH sa
+	ADD
+	POP sa
+END main:

@@ -29,6 +29,8 @@ typedef enum {
     OP_JF,        // Jump if false
     OP_LABEL,     // Label definition
     OP_CALL,      // Function call
+    OP_BITWISE_XOR, // Bitwise XOR operation
+    OP_BITWISE_NOT, // Bitwise NOT operation
     OP_RET,       // Return from function
     OP_LOGICAL_AND, // Logical AND operation
     OP_LOGICAL_OR,  // Logical OR operation

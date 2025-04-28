@@ -1,54 +1,42 @@
-	PUSH 2
-	POP a
-	PUSH 3
-	POP B
-	PUSH 3
-	POP c
-	PUSH a
-	PUSH B
-	GT
-	JF FalseLabel_0
-	PUSH a
-	PUSH 2
-	GT
-	JF FalseLabel_2
-	PUSH c
-	PUSH 2
-	MOD
-	POP c
-	JMP EndLoop_4
-FalseLabel_2:
+main:
+	PUSH 0
+	POP scoped
+	PUSH 0
+	POP i
+	PUSH 1
+	PUSH scoped
+	ADD
+	POP scoped
 	PUSH 5
-	POP c
-EndLoop_4:
+	POP scoped
+	PUSH 1
+	PUSH scoped
+	ADD
+	POP scoped
+	PUSH scoped
+	PUSH i
+	ADD
+	POP i
+	PUSH 10
+	POP scoped
+	PUSH scoped
+	PUSH i
+	ADD
+	POP i
 	PUSH 5
-	POP a
-	JMP EndLoop_5
-FalseLabel_0:
-	PUSH c
+	POP scoped
+	PUSH scoped
+	PUSH i
+	ADD
+	POP i
+	PUSH 10
+	POP scoped
+	PUSH scoped
+	PUSH i
+	ADD
+	POP i
 	PUSH 2
-	DIV
-	POP c
-EndLoop_5:
-	PUSH ""
-	POP var
-	PUSH a
-	PUSH 2
-	LT
-	JF FalseLabel_6
-	PUSH "a less than 2"
-	POP var
-	JMP EndLoop_8
-FalseLabel_6:
-	PUSH a
-	PUSH 2
-	GT
-	JF FalseLabel_9
-	PUSH "a greater than 2"
-	POP var
-	JMP EndLoop_11
-FalseLabel_9:
-	PUSH "a equal 2"
-	POP var
-EndLoop_11:
-EndLoop_8:
+	POP scoped
+	PUSH 0
+	RET
+END main:

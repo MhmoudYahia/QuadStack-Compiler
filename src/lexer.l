@@ -73,6 +73,17 @@ STRING_LITERAL \"[^\"]*\"
 "<="        return LE;
 ">="        return GE;
 "!="        return NE;
+"+="        return PLUS_ASSIGN;    
+"-="        return MINUS_ASSIGN;   
+"*="        return MUL_ASSIGN;     
+"/="        return DIV_ASSIGN;     
+"%="        return MOD_ASSIGN;     
+"&="        return AND_ASSIGN;     
+"|="        return OR_ASSIGN;      
+"^="        return XOR_ASSIGN;     
+"<<="       return LSHIFT_ASSIGN; 
+">>="       return RSHIFT_ASSIGN; 
+"~"         return BITWISE_NOT;
 "%"         return MODULO;       
 "^"         return POWER;       
 "("         return LPAREN;
