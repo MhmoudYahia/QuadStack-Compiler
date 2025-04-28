@@ -227,6 +227,10 @@ function_declaration:
               add_function_declaration($2, $1);
               enter_scope(symbol_table);
               current_param_count = 0;
+
+              char* func_label = strdup($2);
+              emit_label(func_label);
+              free(func_label);
           }
           parameter_list RPAREN 
           {
@@ -241,6 +245,14 @@ function_declaration:
                 yyerror(err_msg);
             }
             
+              if (current_function_type == TYPE_VOID && !has_return_statement) {
+                emit(OP_RET, NULL, NULL, NULL);
+            }
+
+
+             char end_func[100];
+            sprintf(end_func, "END %s", current_function_name);
+            emit_label(end_func);
             free(current_function_name); 
           } 
           RBRACE
@@ -264,6 +276,8 @@ parameter:
           {
               add_parameter($2, $1);
               current_param_count++; 
+
+               emit_pop($2);
           }
         ;
 switch_statement: 
@@ -376,6 +390,8 @@ function_call:
                       }
                   }
               }
+              emit(OP_CALL, $1, NULL, NULL);
+
               
               $$ = entry->data_type; 
           }
@@ -455,6 +471,8 @@ return_statement:
                           current_function_name, data_type_to_string(current_function_type));
                   yyerror(err_msg);
               }
+
+              emit(OP_RET, NULL, NULL, NULL);
           }
         | RETURN expression
           {
@@ -475,6 +493,8 @@ return_statement:
                       yyerror(err_msg);
                   }
               }
+
+                emit(OP_RET, NULL, NULL, NULL);
           }
         ;
 

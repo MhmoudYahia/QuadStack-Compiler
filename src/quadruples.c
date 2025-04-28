@@ -228,6 +228,9 @@ void generate_quadruples_output(const char* output_file) {
             case OP_CALL:
                 fprintf(file, "\tCALL %s\n", current->arg1);
                 break;
+            case OP_RET:
+                fprintf(file, "\tRET\n");
+                break;    
             default:
                 fprintf(file, "\t# Unknown operation\n");
                 break;
